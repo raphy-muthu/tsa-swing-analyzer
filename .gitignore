@@ -1,0 +1,58 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Web
+web/node_modules/
+web/dist/
+web/public/mediapipe/
+
+# Big or private data (GolfDB reference video, certificates, scratch)
+data/raw/
+data/clips/
+data/previews/
+data/sheets/
+data/pose/
+data/world/
+certs/
+check/
+*.zip
+.DS_Store
+
+# MediaPipe models (download, see CLAUDE.md)
+*.task
+
+# Logs
+*.log
+data/pros3d/
+
+# End-to-end test clips and results (tests/make_clips.py, tests/e2e.py)
+tests/.clips/
+tests/out/
+models/
+
+# Personal data: Troy's own swing sessions (photos, video, results) stay on this computer.
+# Kept: the saved pose numbers (no images) that tools/make_fixtures.py uses for the JS parity tests.
+sessions/*
+!sessions/2026-11-03_test/
+sessions/2026-11-03_test/*
+!sessions/2026-11-03_test/results/
+sessions/2026-11-03_test/results/*
+!sessions/2026-11-03_test/results/IMG_1384_pose_s1.npz
+!sessions/2026-11-03_test/results/IMG_1384.json
+
+# Design screenshots that show Troy's swing photos or his name and height (kept locally, not published)
+docs/design/app/04-session-positions.jpg
+docs/design/app/05-session-measurements.jpg
+docs/design/app/07-swing-detail.jpg
+docs/design/app/09-range-overview.jpg
+docs/design/app/11-learn-1-why.jpg
+docs/design/app/19-range-overview-at-check.jpg
+docs/design/app/22-fault-page-top.jpg
+docs/design/app/29-reference-v2-compare.jpg
+docs/design/see3d/4-fault-page-entry.jpg
+docs/design/see3d/5-reference-dads-compare.jpg
+docs/screenshots/fault.png
+docs/screenshots/session.png
+docs/screenshots/overview.png

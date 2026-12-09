@@ -1,0 +1,130 @@
+"""Swing analyses: the Progress tab, history, one session, one swing, photos, 3D and pro data."""
+import os
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+
+from .common import (API_VERSION, JOBS, METRICS, ROOT, SESSIONS, find_3d, load_ranges, natural, ranges_for,
+                     read_json, rescore, scoring, sdir)
+
+router = APIRouter()
+PRO_POSE = read_json(os.path.join(ROOT, "data", "pro_pose.json"), {})
+
+
+@router.get("/api/overview")
+def overview():
+    """The Progress tab: every past session re-scored with today's rules, the latest session in
+    full, the metric list, running analyses, and the API version the app checks."""
+    hist = read_json(os.path.join(SESSIONS, "history.json"), [])
+    running = [n for n, j in JOBS.items() if j.poll() is None]
+    metrics = [{"key": k, "label": v[0], "phase": v[1], "unit": v[2]} for k, v in METRICS.items()]
+    for h in hist:                                   # re-score stored medians with current rules
+        if h.get("median"):
+            sc = scoring.score(h["median"], ranges_for(h))
+            h["overall"], h["phases"] = sc["overall"], sc["phases"]
+            h["urgency"] = {m["key"]: m["urgency"] for m in sc["metrics"]}
+    latest = None
+    if hist:
+        latest = rescore(read_json(os.path.join(sdir(hist[-1]["session"]), "session.json")))
+        if latest:
+            latest["has_3d"] = bool(find_3d(latest["name"], latest))
+    return {"api_version": API_VERSION, "history": hist, "metrics": metrics, "running": running, "latest": latest}
+
+
+@router.get("/api/history")
+def history():
+    """Every session for Swing history, newest first: swing analyses (from history.json) and range
+    sessions (with their swing check, if any). Range sessions built from reused swings aren't
+    in history.json, so they only show up here as range sessions."""
+    hist = {h["session"]: h for h in read_json(os.path.join(SESSIONS, "history.json"), [])}
+    out = []
+    for n in os.listdir(SESSIONS):
+        d = os.path.join(SESSIONS, n)
+        if not os.path.isdir(d):
+            continue
+        rg = read_json(os.path.join(d, "range.json"))
+        if rg is not None:
+            if not rg.get("plan"):
+                continue
+            chk = rg.get("check") or {}
+            out.append({"session": n, "kind": "range", "date": n[:10], "overall": rg.get("overall"),
+                        "swings": rg.get("swing_count"), "finished": bool(rg.get("finished")),
+                        "check": {"start": chk.get("start_urgency"), "now": chk.get("urgency"), "passed": chk.get("passed")} if chk else None})
+        elif n in hist:
+            s = read_json(os.path.join(d, "session.json")) or {}
+            sc = scoring.score(hist[n]["median"], ranges_for(hist[n])) if hist[n].get("median") else None
+            out.append({"session": n, "kind": "full" if (s.get("swing_count") or hist[n].get("swings", 1)) > 2 else "analysis",
+                        "date": n[:10], "overall": sc["overall"] if sc else hist[n].get("overall"),
+                        "swings": s.get("swing_count") or hist[n].get("swings")})
+    out.sort(key=lambda x: natural(x["session"]), reverse=True)
+    return {"sessions": out}
+
+
+@router.get("/api/ranges")
+def ranges():
+    """The tour ranges every score is measured against."""
+    return load_ranges()
+
+
+@router.get("/api/sessions/{name}")
+def session(name: str):
+    """One analyzed session, re-scored, with its ranges."""
+    s = rescore(read_json(os.path.join(sdir(name), "session.json")))
+    if s is None:
+        raise HTTPException(404, "Session not analyzed yet")
+    s["ranges"] = ranges_for(s)
+    s["has_3d"] = bool(find_3d(name, s))
+    return s
+
+
+@router.get("/api/sessions/{name}/swings/{clip}")
+def swing(name: str, clip: str):
+    """One swing of a session, re-scored, with its ranges."""
+    r = rescore(read_json(os.path.join(sdir(name), "results", os.path.basename(clip) + ".json")))
+    if r is None:
+        raise HTTPException(404)
+    r["ranges"] = ranges_for(r)
+    return r
+
+
+@router.get("/api/sessions/{name}/3d")
+def swing_3d(name: str):
+    """The 3D stick figure of a session's most typical swing."""
+    p = find_3d(name)
+    if not p:
+        raise HTTPException(404, "No 3D for this session. Analyze it again to make one.")
+    return FileResponse(p, media_type="application/json")
+
+
+@router.get("/api/pro-3d/{pid}")
+def pro_3d_one(pid: str):
+    """One pro's swing on the shared clock (build_pro3d.py), for showing your closest match."""
+    p = os.path.join(ROOT, "data", "pros3d", f"{os.path.basename(pid)}.json")
+    if not os.path.exists(p):
+        raise HTTPException(404, "No 3D for this pro")
+    return FileResponse(p, media_type="application/json")
+
+
+@router.get("/api/pro-3d")
+def pro_3d():
+    """Typical pro swing in 3D: median of GolfDB pros (build_pro3d.py)."""
+    p = os.path.join(ROOT, "data", "pro_3d.json")
+    if not os.path.exists(p):
+        raise HTTPException(404, "data/pro_3d.json missing: run build_pro3d.py")
+    return FileResponse(p, media_type="application/json")
+
+
+@router.get("/api/sessions/{name}/images/{file}")
+def image(name: str, file: str):
+    """A phase photo (address, top, impact...) with the skeleton drawn."""
+    p = os.path.join(sdir(name), "images", os.path.basename(file))
+    if not os.path.exists(p):
+        raise HTTPException(404)
+    return FileResponse(p, media_type="image/jpeg")
+
+
+@router.get("/api/pro-pose")
+def pro_pose():
+    """Typical pro skeleton (median of the GolfDB reference swings) at each swing event."""
+    return {k: v for k, v in PRO_POSE.items() if isinstance(v, list)}
+

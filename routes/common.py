@@ -1,0 +1,128 @@
+"""Shared state and helpers for the API routes.
+
+Paths, safe session names, JSON reading, re-scoring saved results with the current rules, and
+the practice state file. Every route module imports from here; nothing here defines a route.
+"""
+import datetime, json, os, re
+
+from fastapi import HTTPException
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SESSIONS = os.environ.get("SWING_SESSIONS") or os.path.join(ROOT, "sessions")   # tests point this at a temp folder
+os.makedirs(SESSIONS, exist_ok=True)
+
+from swing.scoring import METRICS, load_ranges  # noqa: E402,F401  (METRICS re-exported for the routes)
+from swing import scoring, style, plan as planner  # noqa: E402
+from swing import practice as P  # noqa: E402
+from swing import content as CT  # noqa: E402
+from swing import diagrams as DG  # noqa: E402
+
+API_VERSION = 16          # bump when the API's response shapes change; must match web/src/App.jsx
+JOBS = {}                 # session name -> running analyze.py process
+PRACTICE = os.path.join(SESSIONS, "practice.json")
+MEDIA = os.path.join(ROOT, "media")      # drill demo images/videos: media/<drill id>.<ext>
+MEDIA_EXT = (".mp4", ".mov", ".webm", ".jpg", ".jpeg", ".png", ".webp", ".gif")
+
+
+def ranges_for(doc):
+    """Tour ranges, re-centred on the pros who swing like this golfer when the swing has a 3D match (swing/style.py)."""
+    return style.shifted(load_ranges(), (doc or {}).get("match"))
+
+
+def shift_arg(doc, metric):
+    """checkin.py flag that judges a check swing against the same matched-pro range as its session."""
+    return ["--shift", str(((doc or {}).get("match") or {}).get("shift", {}).get(metric, 0.0))]
+
+
+def rescore(doc):
+    """Re-score a saved session/swing with the current scoring rules (values are stored, so this
+    is instant). Keeps every screen consistent after ranking changes without re-analyzing video."""
+    if not doc or "score" not in doc:
+        return doc
+    sc = scoring.score({m["key"]: m["value"] for m in doc["score"]["metrics"]}, ranges_for(doc))
+    doc["score"] = sc
+    for m in sc["metrics"] + ([sc["fix_first"]] if sc.get("fix_first") else []):
+        add_coach(m)
+    doc["plan"] = planner.build_plan(sc)
+    doc["headline"] = planner.headline(sc["fix_first"]) if sc["fix_first"] else None
+    return doc
+
+
+def add_coach(m):
+    """Short coach copy on a scored metric: side (-1/0/1), short phrase, goal, causes."""
+    side = P.side_of(m) if m.get("urgency", 0) > 3 else 0
+    m.update({"side": side, **CT.coach(m["key"], side)})
+    return m
+
+
+def safe(name):
+    """A session name made safe for a folder name (letters, digits, _ and -), max 60 characters."""
+    s = re.sub(r"[^A-Za-z0-9_-]+", "_", (name or "").strip())[:60]
+    return s or datetime.date.today().isoformat()
+
+
+def sdir(name):
+    """Folder of a session. Refuses names that would escape the sessions folder."""
+    d = os.path.join(SESSIONS, safe(name))
+    if not os.path.realpath(d).startswith(os.path.realpath(SESSIONS)):
+        raise HTTPException(404)
+    return d
+
+
+def read_json(path, default=None):
+    """Parsed JSON file, or `default` if it's missing or broken."""
+    try:
+        return json.load(open(path))
+    except (OSError, ValueError):
+        return default
+
+
+def natural(s):
+    """Sort key that puts range2 before range10."""
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
+
+
+def now():
+    """Current local time, to the minute, as an ISO string."""
+    return datetime.datetime.now().isoformat(timespec="minutes")
+
+
+def load_state():
+    """The saved practice state: {"seen_drills": [...], "range_ladders": {family: rung}}."""
+    return read_json(PRACTICE, {})
+
+
+def save_state(st):
+    """Write the practice state back to sessions/practice.json."""
+    json.dump(st, open(PRACTICE, "w"), indent=2)
+
+
+def latest_session():
+    """The most recently analyzed session, scored, or None before the first one."""
+    hist = read_json(os.path.join(SESSIONS, "history.json"), [])
+    return rescore(read_json(os.path.join(sdir(hist[-1]["session"]), "session.json"))) if hist else None
+
+
+def find_3d(name, s=None):
+    """Path of the 3D stick figure for a session's most typical swing (analyze.py, swing/world.py), or None."""
+    s = s or read_json(os.path.join(sdir(name), "session.json")) or {}
+    res = os.path.join(sdir(name), "results")
+    for c in [s.get("representative")] + [w.get("clip") for w in s.get("swings", [])]:
+        p = os.path.join(res, f"{os.path.basename(c)}_3d.json") if c else None
+        if p and os.path.exists(p):
+            return p
+    return None
+
+
+def with_media(d):
+    """A copy of the drill with its demo file and right/wrong diagrams attached."""
+    d = dict(d)
+    dg = DG.diagram_info(d["id"])
+    if dg and os.path.exists(os.path.join(ROOT, "web", "dist", dg["right"])):
+        d["diagram"] = {**dg, "right": "/" + dg["right"], "wrong": "/" + dg["wrong"] if dg["wrong"] else None}
+    for ext in MEDIA_EXT:
+        if os.path.exists(os.path.join(MEDIA, d["id"] + ext)):
+            d["media"] = {"url": f"/media/{d['id']}{ext}", "kind": "video" if ext in (".mp4", ".mov", ".webm") else "image"}
+            break
+    return d
+

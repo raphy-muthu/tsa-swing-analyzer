@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Range: reading your swings</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #6ee7a8;outline-offset:2px}
+@keyframes an-spin{to{transform:rotate(360deg)}}
+.an-spin{animation:an-spin .9s linear infinite}
+@keyframes an-scan{0%{top:6%}100%{top:90%}}
+.an-scan{animation:an-scan 1.6s ease-in-out infinite alternate}
+@media (prefers-reduced-motion: reduce){.an-spin,.an-scan{animation:none}}
+@keyframes st-draw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes st-in{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+@keyframes st-pop{0%{transform:scale(.4)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.st-draw{stroke-dasharray:24;animation:st-draw .32s ease-out both}
+.st-in{animation:st-in .35s ease-out both}
+.st-pop{animation:st-pop .35s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion: reduce){.st-draw,.st-in,.st-pop{animation:none}}
+a,button{transition:transform .14s ease, filter .14s ease}
+a:active,button:active{transform:scale(.97);filter:brightness(1.12)}
+.no-press:active{transform:none;filter:none}
+@media (prefers-reduced-motion: reduce){a,button{transition:none}a:active,button:active{transform:none}}
+b,strong,h1,h2,h3{font-weight:800}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; padding: 60px 20px 0; display: flex; flex-direction: column; gap: 24px; background: {{bg}}; color: {{ink}}">
+
+  <sc-if value="{{ working }}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 15px; color: {{mute}}">Swing 1 of 2</span>
+      <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.05">Reading your swings</h1>
+    </div>
+
+    <div style="position: relative; height: 240px; border-radius: 24px; overflow: hidden; background: #000">
+      <img src="FRAME:impact" alt="Your swing being read" style="display: block; width: 100%; height: 100%; object-fit: contain; opacity: .6">
+      <i class="an-scan" aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 40%; height: 2px; background: {{acc}}; box-shadow: 0 0 12px 2px {{acc}}"></i>
+    </div>
+
+    <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px" aria-live="polite">
+      <sc-for list="{{ steps }}" as="st" hint-placeholder-count="4">
+        <sc-if value="{{ st.visible }}" hint-placeholder-val="{{ true }}"><li class="st-in" style="display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: {{ st.weight }}; color: {{ st.color }}; transition: color .3s ease">
+          <span style="flex: none; width: 24px; height: 24px; display: grid; place-items: center">
+            <sc-if value="{{ st.done }}" hint-placeholder-val="{{ false }}"><span class="st-pop" style="width: 24px; height: 24px; border-radius: 999px; background: {{acc}}; display: grid; place-items: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="{{bg}}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="st-draw" d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if>
+            <sc-if value="{{ st.now }}" hint-placeholder-val="{{ false }}"><i class="an-spin" style="width: 18px; height: 18px; border-radius: 999px; border: 2.5px solid {{line}}; border-top-color: {{acc}}; box-sizing: border-box"></i></sc-if>
+            <sc-if value="{{ st.todo }}" hint-placeholder-val="{{ true }}"><i style="width: 10px; height: 10px; border-radius: 999px; box-shadow: inset 0 0 0 2px {{faint}}"></i></sc-if>
+          </span>
+          {{ st.label }}
+        </li></sc-if>
+      </sc-for>
+    </ol>
+
+    <div style="flex: 1"></div>
+
+    <section style="margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 22px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><b style="font-size: 17px; font-weight: 800">Get ready</b><span style="font-size: 15px; color: {{mute}}">About 40 s left</span></div>
+      <a href="SessionPlan.dc.html" style="align-self: flex-start; display: flex; align-items: center; min-height: 36px; font-size: 15px; font-weight: 800; color: {{acc}}; text-decoration: none">Prototype: skip to my plan ›</a>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px"><span style="height: 32px; padding: 0 12px; border-radius: 999px; background: {{raise2}}; display: inline-flex; align-items: center; font-size: 15px; font-weight: 500">Club</span><span style="height: 32px; padding: 0 12px; border-radius: 999px; background: {{raise2}}; display: inline-flex; align-items: center; font-size: 15px; font-weight: 500">Balls</span><span style="height: 32px; padding: 0 12px; border-radius: 999px; background: {{raise2}}; display: inline-flex; align-items: center; font-size: 15px; font-weight: 500">Golf bag</span></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ failed }}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px">
+      <span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 14px; box-shadow: inset 0 0 0 3px {{bad}}; display: grid; place-items: center; font-size: 34px; font-weight: 800; color: {{bad}}">!</span>
+      <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.08">Couldn't read your swings</h1>
+      <p style="margin: 0; font-size: 17px; color: {{mute}}">Keep your whole body and the club in frame.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px">
+      <a href="SwingCheckCamera.dc.html" style="height: 56px; border-radius: 999px; border: 0; background: {{ink}}; color: {{bg}}; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box">Film again</a>
+      <button style="min-height: 48px; border: 0; background: transparent; color: {{mute}}; font-size: 15px; font-weight: 500">Use earlier swings</button>
+    </div>
+  </sc-if>
+  <nav style="margin: 0 -20px; height: 83px; padding: 8px 8px 0; box-sizing: border-box; display: flex; justify-content: space-around; align-items: flex-start; background: {{bg}}; box-shadow: inset 0 1px 0 {{line}}">
+    <a href="Progress.dc.html" style="min-width: 88px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 500; color: {{faint}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16M7 17v-5M12 17V7M17 17v-8"></path></svg>Progress
+    </a>
+    <a href="RangeStart.dc.html" aria-current="page" style="min-width: 88px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 500; color: {{ink}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="2.5"></circle></svg>Range
+    </a>
+    <a href="DrillsLibrary.dc.html" style="min-width: 88px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 500; color: {{faint}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"></path></svg>Drills
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["working","failed"],"default":"working"},"light":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { step: 0 }; }
+  componentDidMount(){ this.timer = setInterval(() => { if (this.state.step >= 4) { clearInterval(this.timer); return; } this.setState({ step: this.state.step + 1 }); }, 1100); }
+  componentWillUnmount(){ clearInterval(this.timer); }
+  renderVals() {
+    const l = this.props.light ?? false;
+    const ink = l ? 'oklch(0.19 0.01 165)' : 'oklch(0.17 0 0)';
+    const mute = l ? 'oklch(0.45 0.012 160)' : 'oklch(0.42 0 0)';
+    const faint = l ? 'oklch(0.58 0.01 160)' : 'oklch(0.6 0 0)';
+    const k = this.state.step;
+    const labels = ['Finding the swing', 'Finding address', 'Measuring your hips', 'Comparing with pros'];
+    return {
+      working: (this.props.state ?? 'working') !== 'failed',
+      failed: (this.props.state ?? 'working') === 'failed',
+      ink, mute, faint,
+      bg: l ? 'oklch(0.97 0.004 150)' : 'oklch(0.97 0.006 95)',
+      card: l ? 'oklch(0.17 0 0)' : '#ffffff',
+      edge: l ? 'oklch(0 0 0 / 0.05)' : 'oklch(0 0 0 / 0.07)',
+      raise2: l ? 'oklch(0.94 0.005 150)' : 'oklch(0.93 0.006 95)',
+      line: l ? 'oklch(0.9 0.005 150)' : 'oklch(0.88 0.006 95)',
+      acc: l ? 'oklch(0.45 0.11 155)' : 'oklch(0.17 0 0)',
+      bad: l ? 'oklch(0.53 0.19 27)' : 'oklch(0.55 0.21 27)',
+      steps: labels.map((label, i) => ({
+        label, visible: i <= k, done: i < k, now: i === k, todo: false,
+        color: i < k ? mute : ink,
+        weight: i === k ? 800 : 500
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

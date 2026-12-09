@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Do screen, picture first</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #6ee7a8;outline-offset:3px}
+a,button{transition:transform .14s ease, filter .14s ease}
+a:active,button:active{transform:scale(.97);filter:brightness(1.12)}
+.no-press:active{transform:none;filter:none}
+@media (prefers-reduced-motion: reduce){a,button{transition:none}a:active,button:active{transform:none}}
+b,strong,h1,h2,h3{font-weight:800}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 60px 24px 34px; display: flex; flex-direction: column; background: {{ground}}; color: {{ink}}">
+
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px">
+    <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+      <span style="font-size: 15px; font-weight: 800; color: {{sub}}">2 of 7 · Hold</span>
+      <span style="font-size: 24px; font-weight: 800">Get the position</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px">
+      <button onClick="{{ toggleScreen }}" aria-label="{{ screenLabel }}" style="width: 52px; height: 52px; border-radius: 999px; border: 0; background: transparent; color: inherit; box-shadow: inset 0 0 0 2px currentColor; display: grid; place-items: center">
+        <sc-if value="{{ light }}" hint-placeholder-val="{{ false }}">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+        </sc-if>
+        <sc-if value="{{ dark }}" hint-placeholder-val="{{ true }}">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"></circle><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path></svg>
+        </sc-if>
+      </button>
+      <a href="SessionPlan.dc.html" aria-label="Pause, back to the session" style="width: 52px; height: 52px; border-radius: 999px; border: 0; background: transparent; color: inherit; box-shadow: inset 0 0 0 2px currentColor; display: grid; place-items: center; text-decoration: none; box-sizing: border-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg>
+      </a>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 14px" aria-hidden="true">
+    <i style="height: 6px; border-radius: 3px; background: {{ink}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{ink}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{segOff}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{segOff}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{segOff}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{segOff}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{segOff}}"></i>
+  </div>
+
+  <sc-if value="{{ notHow }}" hint-placeholder-val="{{ true }}">
+  <div style="margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; align-items: start">
+    <figure style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+      <div style="height: 230px; border-radius: 24px; background: {{panel}}; display: flex; align-items: center; justify-content: center; overflow: hidden">
+        <img src="/diagrams/bag-at-impact-right.svg" alt="Right: backside stays on the bag" style="display: block; height: 206px; width: 160px; object-fit: contain">
+      </div>
+      <figcaption style="display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 800; color: {{goodInk}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"></path></svg>
+        Backside stays on the bag
+      </figcaption>
+    </figure>
+    <figure style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+      <div style="height: 230px; border-radius: 24px; background: {{panel}}; box-shadow: inset 0 0 0 2px {{badInk}}; display: flex; align-items: center; justify-content: center; overflow: hidden">
+        <img src="/diagrams/bag-at-impact-wrong.svg" alt="Wrong: hips move toward the ball" style="display: block; height: 190px; width: 140px; object-fit: contain">
+      </div>
+      <figcaption style="display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 800; color: {{badInk}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        Not this
+      </figcaption>
+    </figure>
+  </div>
+
+  </sc-if>
+  <sc-if value="{{ how }}" hint-placeholder-val="{{ false }}">
+    <ol style="list-style: none; margin: 20px 0 0; height: 270px; box-sizing: border-box; justify-content: center; padding: 18px; border-radius: 24px; background: {{inv}}; color: {{invInk}}; display: flex; flex-direction: column; gap: 12px">
+      <li style="font-size: 17px; font-weight: 500; line-height: 1.3"><b>1</b>  Stand your bag behind you, touching your back pockets.</li>
+      <li style="font-size: 17px; font-weight: 500; line-height: 1.3"><b>2</b>  Move slowly from the top to impact.</li>
+      <li style="font-size: 17px; font-weight: 500; line-height: 1.3"><b>3</b>  Hold 3 seconds with your lead pocket on the bag.</li>
+    </ol>
+  </sc-if>
+  <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 24px 0">
+    <span style="font-size: 15px; font-weight: 800; color: {{sub}}">Your swing thought</span>
+    <p ref="{{ cueRef }}" style="margin: 0; width: 100%; font-size: {{ cueSize }}px; font-weight: 800; line-height: 1.02; letter-spacing: -0.03em"><span data-line="1" style="display: block; width: max-content; white-space: nowrap">“Lead pocket</span><span data-line="2" style="display: block; width: max-content; white-space: nowrap">into the bag.”</span></p>
+  </div>
+
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px">
+    <div style="min-height: 56px; border-radius: 18px; box-shadow: inset 0 0 0 2px {{segOff}}; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800">10 holds</div>
+    <button onClick="{{ toggleHow }}" aria-expanded="{{ how }}" style="min-height: 56px; border-radius: 18px; border: 0; background: transparent; color: inherit; box-shadow: inset 0 0 0 2px currentColor; font-size: 17px; font-weight: 800">{{ howLabel }}</button>
+  </div>
+
+  <sc-if value="{{ embedded }}" hint-placeholder-val="{{ false }}"><button onClick="{{ onDone }}" style="width: 100%; height: 72px; border-radius: 999px; border: 0; background: {{ink}}; color: {{ground}}; font-size: 24px; font-weight: 800">Done, next block</button></sc-if>
+  <sc-if value="{{ standalone }}" hint-placeholder-val="{{ true }}"><a href="FeelSheet.dc.html" style="height: 72px; border-radius: 999px; background: {{ink}}; color: {{ground}}; font-size: 24px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none">Done, next block</a></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"lightScreen":{"editor":"boolean","default":false},"onDone":{"editor":null},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { light: null, how: false, cueSize: 44 }; this.cueEl = null; }
+  componentDidMount(){ this.fitCue(); this.fitTimer = setTimeout(() => this.fitCue(), 400); }
+  componentDidUpdate(){ this.fitCue(); }
+  componentWillUnmount(){ clearTimeout(this.fitTimer); }
+  fitCue(){
+    const el = this.cueEl; if (!el) return;
+    let widest = 0; el.querySelectorAll('[data-line]').forEach((l) => { widest = Math.max(widest, l.offsetWidth); });
+    const room = el.clientWidth; if (!widest || !room) return;
+    const cur = this.state.cueSize;
+    const next = Math.max(28, Math.min(80, Math.floor(cur * room / widest)));
+    if (Math.abs(next - cur) >= 1) this.setState({ cueSize: next });
+  }
+  renderVals() {
+    const light = this.state.light ?? (this.props.lightScreen ?? false);
+    const how = this.state.how;
+    return {
+      light, dark: !light, how, notHow: !how,
+      cueSize: this.state.cueSize,
+      onDone: this.props.onDone ?? (() => {}),
+      embedded: !!this.props.onDone, standalone: !this.props.onDone,
+      cueRef: (el) => { this.cueEl = el; },
+      howLabel: how ? 'Hide steps' : 'How to',
+      screenLabel: light ? 'Switch to dark screen' : 'Switch to light screen',
+      ground: light ? 'oklch(0.17 0 0)' : 'oklch(0.97 0.006 95)',
+      ink: light ? 'oklch(0.97 0.006 95)' : 'oklch(0.17 0 0)',
+      sub: light ? '#4d4d4d' : 'oklch(0.42 0 0)',
+      segOff: light ? '#cccccc' : 'oklch(0.88 0.006 95)',
+      panel: light ? '#0d120f' : 'oklch(0.24 0.01 160)',
+      inv: light ? 'oklch(0.97 0.006 95)' : 'oklch(0.17 0 0)',
+      invInk: light ? 'oklch(0.17 0 0)' : 'oklch(0.97 0.006 95)',
+      goodInk: light ? 'oklch(0.45 0.13 155)' : 'oklch(0.52 0.15 150)',
+      badInk: light ? 'oklch(0.5 0.19 28)' : 'oklch(0.55 0.21 27)',
+      toggleScreen: () => this.setState({ light: !light }),
+      toggleHow: () => this.setState({ how: !how })
+    };
+  }
+}
+</script>
+</body>
+</html>

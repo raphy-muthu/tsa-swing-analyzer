@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Range: session summary</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,a{font:inherit;cursor:pointer;color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #6ee7a8;outline-offset:2px}
+@keyframes sm-pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+.sm-pop{animation:sm-pop .45s cubic-bezier(.2,.8,.2,1) .3s both}
+@media (prefers-reduced-motion: reduce){.sm-pop{animation:none}}
+@keyframes rise-in{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.rise-kids>*{animation:rise-in .45s cubic-bezier(.2,.8,.2,1) both}
+.rise-kids>:nth-child(2){animation-delay:0.06s}
+.rise-kids>:nth-child(3){animation-delay:0.12s}
+.rise-kids>:nth-child(4){animation-delay:0.18s}
+.rise-kids>:nth-child(5){animation-delay:0.24s}
+.rise-kids>:nth-child(6){animation-delay:0.30s}
+.rise-kids>:nth-child(7){animation-delay:0.36s}
+.rise-kids>:nth-child(8){animation-delay:0.42s}
+.rise-kids>:nth-child(9){animation-delay:0.48s}
+.rise-kids>nav{animation:none}
+@media (prefers-reduced-motion: reduce){.rise-kids>*{animation:none}}
+a,button{transition:transform .14s ease, filter .14s ease}
+a:active,button:active{transform:scale(.97);filter:brightness(1.12)}
+.no-press:active{transform:none;filter:none}
+@media (prefers-reduced-motion: reduce){a,button{transition:none}a:active,button:active{transform:none}}
+b,strong,h1,h2,h3{font-weight:800}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 0 20px 34px; display: flex; flex-direction: column; gap: 0; background: {{bg}}; color: {{ink}}; overflow: hidden">
+  <div class="rise-kids" style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin: 0 -20px; padding: 60px 20px 24px; display: flex; flex-direction: column; gap: 24px">
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <span style="font-size: 15px; color: {{mute}}">Dec 1 · Range session</span>
+    <h1 style="margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1">{{ title }}</h1>
+    <p style="margin: 0; font-size: 17px; font-weight: 500; color: {{mute}}">{{ sub }}</p>
+  </div>
+
+  <section style="display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: 24px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+    <span aria-label="Start: 7, far off" style="position: relative; flex: none; width: 52px; height: 52px; border-radius: 13px; box-shadow: inset 0 0 0 3px {{bad}}; display: grid; place-items: center; font-size: 24px; font-weight: 800; color: {{bad}}">7<i style="position: absolute; inset: 7px; border-radius: 8px; box-shadow: inset 0 0 0 2.5px {{bad}}"></i></span>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"></path></svg>
+    <span class="sm-pop" aria-label="{{ afterLabel }}" style="flex: none; width: 52px; height: 52px; border-radius: {{ afterRadius }}; box-shadow: inset 0 0 0 3px {{ afterColor }}; display: grid; place-items: center; font-size: 24px; font-weight: 800; color: {{ afterColor }}">{{ after }}</span>
+    <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 15px; font-weight: 800; color: {{mute}}">Swing check</span><b style="font-size: 17px">{{ change }}</b></span>
+  </section>
+
+  <div style="display: flex; gap: 20px; align-items: center">
+    <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 34px; font-weight: 800; line-height: 1">44</span><span style="font-size: 13px; color: {{mute}}">minutes</span></div><i aria-hidden="true" style="width: 1px; align-self: stretch; background: {{line}}"></i><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 34px; font-weight: 800; line-height: 1">70</span><span style="font-size: 13px; color: {{mute}}">balls</span></div><i aria-hidden="true" style="width: 1px; align-self: stretch; background: {{line}}"></i><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 34px; font-weight: 800; line-height: 1">7</span><span style="font-size: 13px; color: {{mute}}">blocks</span></div>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 6px">
+    <h3 style="margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .06em; color: {{mute}}">BLOCKS</h3>
+    <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+      <li style="display: flex; align-items: center; gap: 12px; min-height: 44px; box-shadow: inset 0 -1px 0 {{line}}; "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{acc}}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span style="flex: 1; font-size: 17px">Warm-up</span></li>
+      <li style="display: flex; align-items: center; gap: 12px; min-height: 44px; box-shadow: inset 0 -1px 0 {{line}}; "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{acc}}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span style="flex: 1; font-size: 17px">Get the position</span><span style="font-size: 15px; color: {{mute}}">Felt it <b style="color: {{ink}}">8</b>/10</span></li>
+      <li style="display: flex; align-items: center; gap: 12px; min-height: 44px; box-shadow: inset 0 -1px 0 {{line}}; "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{acc}}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span style="flex: 1; font-size: 17px">Bag half swings</span><span style="font-size: 15px; color: {{mute}}">Felt it <b style="color: {{ink}}">6</b>/10</span></li>
+      <li style="display: flex; align-items: center; gap: 12px; min-height: 44px; box-shadow: inset 0 -1px 0 {{line}}; "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{acc}}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span style="flex: 1; font-size: 17px">Bag feel</span><span style="font-size: 15px; color: {{mute}}">Felt it <b style="color: {{ink}}">7</b>/10</span></li>
+      <li style="display: flex; align-items: center; gap: 12px; min-height: 44px; box-shadow: inset 0 -1px 0 {{line}}; "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{acc}}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span style="flex: 1; font-size: 17px">Swing check</span><span style="font-size: 15px; font-weight: 800; color: {{ afterColor }}">{{ checkWord }}</span></li>
+      <li style="display: flex; align-items: center; gap: 12px; min-height: 44px; box-shadow: inset 0 -1px 0 {{line}}; "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{acc}}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span style="flex: 1; font-size: 17px">{{ block6 }}</span></li>
+      <li style="display: flex; align-items: center; gap: 12px; min-height: 44px; "><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{acc}}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span style="flex: 1; font-size: 17px">{{ block7 }}</span></li>
+    </ol>
+  </section>
+
+  <section style="display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 22px; box-shadow: inset 0 0 0 1.5px {{line}}">
+    <span style="flex: 1; font-size: 17px; font-weight: 500">Next time starts at</span>
+    <span style="padding: 4px 12px; border-radius: 999px; background: {{raise2}}; font-size: 15px; font-weight: 800">{{ nextLevel }}</span>
+  </section>
+
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <a href="Progress.dc.html" style="height: 56px; border-radius: 999px; border: 0; background: {{ink}}; color: {{bg}}; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box">Done</a>
+    <a href="FaultPage.dc.html" style="align-self: center; display: flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 500; color: {{acc}}">See this fault's drills</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"result":{"editor":"enum","options":["pass","notyet"],"default":"pass"},"light":{"editor":"boolean","default":false},"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const l = this.props.light ?? false;
+    const pass = (this.props.result ?? 'pass') !== 'notyet';
+    const good = l ? 'oklch(0.5 0.13 152)' : 'oklch(0.52 0.15 150)';
+    const warn = l ? 'oklch(0.56 0.13 62)' : 'oklch(0.6 0.15 62)';
+    return {
+      bg: l ? 'oklch(0.97 0.004 150)' : 'oklch(0.97 0.006 95)',
+      ink: l ? 'oklch(0.19 0.01 165)' : 'oklch(0.17 0 0)',
+      card: l ? 'oklch(0.17 0 0)' : '#ffffff',
+      edge: l ? 'oklch(0 0 0 / 0.05)' : 'oklch(0 0 0 / 0.07)',
+      line: l ? 'oklch(0.9 0.005 150)' : 'oklch(0.88 0.006 95)',
+      raise2: l ? 'oklch(0.94 0.005 150)' : 'oklch(0.93 0.006 95)',
+      mute: l ? 'oklch(0.45 0.012 160)' : 'oklch(0.42 0 0)',
+      acc: l ? 'oklch(0.45 0.11 155)' : 'oklch(0.17 0 0)',
+      bad: l ? 'oklch(0.53 0.19 27)' : 'oklch(0.55 0.21 27)',
+      title: pass ? 'Goal reached.' : 'Not yet.',
+      sub: pass ? 'Your hips stayed back on the swing check.' : 'Your hips moved less. Keep at the feel work.',
+      after: pass ? '3' : '6',
+      afterLabel: pass ? 'Now: 3, pro range' : 'Now: 6, unusual',
+      afterColor: pass ? good : warn,
+      afterRadius: pass ? '999px' : '13px',
+      change: pass ? 'Far off → Pro range' : 'Far off → Unusual',
+      checkWord: pass ? 'Passed' : 'Not yet',
+      block6: pass ? 'New target every ball' : 'More bag feel',
+      block7: 'Play 6 holes',
+      nextLevel: pass ? 'Full' : '70%'
+    };
+  }
+}
+</script>
+</body>
+</html>

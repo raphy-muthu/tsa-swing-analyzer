@@ -1,0 +1,102 @@
+"""Phone-clip input: pose with real timestamps, audio track, impact from sound."""
+import subprocess
+import cv2
+import numpy as np
+
+SPEED_OF_SOUND = 343.0   # m/s
+
+
+def run_pose(path, model_path, stride=2, window_ms=None):
+    """MediaPipe on every `stride`-th frame. 240 fps slo-mo has far more frames than phase
+    detection needs; stride 2 (=120 fps) halves the run time.
+    window_ms: (start, end) to run pose only inside that time range (frames outside are decoded
+    but skipped, which is cheap). Returns px (frames x 33 x 3, pixels), vis, frame indices,
+    timestamps (ms), (w, h), fps."""
+    import mediapipe as mp
+    from mediapipe.tasks.python import BaseOptions
+    from mediapipe.tasks.python.vision import PoseLandmarker, PoseLandmarkerOptions, RunningMode
+    opts = PoseLandmarkerOptions(base_options=BaseOptions(model_asset_path=model_path),
+                                 running_mode=RunningMode.VIDEO, num_poses=1)
+    cap = cv2.VideoCapture(str(path))
+    W, H = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = cap.get(cv2.CAP_PROP_FPS) or 240.0
+    px, vis, idx, ts = [], [], [], []
+    last_ms = -1
+    with PoseLandmarker.create_from_options(opts) as lm:
+        i = 0
+        while True:
+            ok, bgr = cap.read()
+            if not ok:
+                break
+            t = cap.get(cv2.CAP_PROP_POS_MSEC)
+            t = t if t > 0 or i == 0 else i * 1000.0 / fps     # some containers report 0
+            inside = window_ms is None or window_ms[0] <= t <= window_ms[1]
+            if window_ms is not None and t > window_ms[1]:
+                break
+            if i % stride == 0 and inside:
+                ms = max(int(round(t)), last_ms + 1); last_ms = ms   # MediaPipe needs increasing ms
+                res = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB,
+                                                   data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), ms)
+                if res.pose_landmarks:
+                    p = res.pose_landmarks[0]
+                    px.append([[l.x * W, l.y * H, l.z * W] for l in p]); vis.append([l.visibility for l in p])
+                else:
+                    px.append(np.full((33, 3), np.nan)); vis.append(np.zeros(33))
+                idx.append(i); ts.append(t)
+            i += 1
+    cap.release()
+    return np.array(px, float), np.array(vis, float), np.array(idx), np.array(ts, float), (W, H), fps
+
+
+def read_audio(path, sr=48000):
+    """Mono audio as float array, or None if the clip has no audio track."""
+    import imageio_ffmpeg
+    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-i", str(path), "-vn", "-ac", "1",
+           "-ar", str(sr), "-f", "s16le", "-"]
+    r = subprocess.run(cmd, capture_output=True)
+    if r.returncode != 0 or len(r.stdout) < sr // 10:
+        return None
+    return np.frombuffer(r.stdout, np.int16).astype(np.float32) / 32768.0
+
+
+def onsets(audio, sr=48000, hop_ms=1.0):
+    """Sharp-sound detector. A club hitting a ball is a click: almost all its energy is high
+    frequency and it starts within a millisecond. So: crude high-pass (first difference),
+    energy per 1 ms, then the jump in energy from one ms to the next.
+    Returns (times_ms, strength) of candidate clicks, strongest first."""
+    hp = np.diff(audio, prepend=audio[:1])
+    hop = int(sr * hop_ms / 1000)
+    n = len(hp) // hop
+    env = np.sqrt((hp[: n * hop].reshape(n, hop) ** 2).mean(1))
+    rise = np.maximum(0, np.diff(env, prepend=env[:1]))
+    thr = np.median(rise) + 8 * (np.percentile(rise, 90) - np.median(rise) + 1e-9)
+    peaks = [i for i in range(1, n - 1) if rise[i] > thr and rise[i] >= rise[i - 1] and rise[i] >= rise[i + 1]]
+    peaks = sorted(peaks, key=lambda i: -rise[i])
+    return [(i * hop_ms, float(rise[i])) for i in peaks]
+
+
+def first_strong_click(audio, sr=48000):
+    """Impact time with no pose to go on: the earliest click at least 40% as strong as the loudest.
+    (The ball hitting a sim screen is a later, sometimes louder, click.)"""
+    clicks = onsets(audio, sr)
+    if not clicks:
+        return None
+    top = max(s for _, s in clicks)
+    return min(t for t, s in clicks if s >= 0.4 * top)
+
+
+def impact_time_from_audio(audio, near_ms, sr=48000, window_ms=250):
+    """Impact = the EARLIEST strong click near where pose thinks impact is. In a simulator the
+    ball hitting the screen makes a second click ~30-60 ms later, so 'loudest' can be wrong.
+    Returns the click time (ms, audio clock) or None."""
+    cands = [(t, s) for t, s in onsets(audio, sr) if abs(t - near_ms) <= window_ms]
+    if not cands:
+        return None
+    top = max(s for _, s in cands)
+    strong = [t for t, s in cands if s >= 0.4 * top]
+    return min(strong)
+
+
+def sound_delay_ms(distance_m):
+    """How late the impact sound reaches a phone distance_m metres away, in milliseconds."""
+    return 1000.0 * distance_m / SPEED_OF_SOUND

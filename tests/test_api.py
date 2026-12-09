@@ -1,0 +1,84 @@
+"""API tests through FastAPI's test client, on an empty temporary sessions folder (no video, no
+pose model: these run in about a second). The end-to-end suite (tests/e2e.py) covers real swings."""
+import importlib
+import os
+import sys
+import tempfile
+
+import pytest
+from fastapi.testclient import TestClient
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+@pytest.fixture(scope="module")
+def client():
+    tmp = tempfile.mkdtemp()
+    os.environ["SWING_SESSIONS"] = tmp                  # read when routes.common is imported
+    sys.path.insert(0, ROOT)
+    for m in [m for m in sys.modules if m == "server" or m.startswith("routes")]:
+        del sys.modules[m]
+    server = importlib.import_module("server")
+    yield TestClient(server.app)
+    del os.environ["SWING_SESSIONS"]
+
+
+def test_fresh_install_has_no_sessions(client):
+    r = client.get("/api/overview").json()
+    assert r["history"] == [] and r["latest"] is None
+    assert len(r["metrics"]) == 15
+    assert client.get("/api/history").json() == {"sessions": []}
+    assert client.get("/api/range").json() == {"current": None, "finished": False}
+
+
+def test_api_version_matches_the_app():
+    src = open(os.path.join(ROOT, "web", "src", "App.jsx")).read()
+    from routes.common import API_VERSION
+    assert f"const API_VERSION = {API_VERSION};" in src
+
+
+def test_drill_library_lists_every_family(client):
+    fams = client.get("/api/drills").json()["families"]
+    assert {f["key"] for f in fams} == {"address", "arm_hang", "backswing_posture", "trail_arm",
+                                       "early_extension", "head", "swing_plane"}
+    assert all(len(f["rungs"]) == 4 for f in fams)
+
+
+def test_a_drill_is_marked_seen_once(client):
+    did = client.get("/api/drills").json()["families"][0]["rungs"][0]["drills"][0]["id"]
+    assert client.get(f"/api/drills/{did}").json()["seen"] is False
+    client.post(f"/api/drills/{did}/seen")
+    seen = client.post(f"/api/drills/{did}/seen").json()["seen"]
+    assert seen.count(did) == 1
+    assert client.get(f"/api/drills/{did}").json()["seen"] is True
+
+
+def test_unknown_drill_is_404(client):
+    assert client.get("/api/drills/not-a-drill").status_code == 404
+    assert client.post("/api/drills/not-a-drill/seen").status_code == 404
+
+
+def test_practice_this_needs_a_swing_first(client):
+    r = client.post("/api/range/practice", json={"family": "head", "bucket": "small"})
+    assert r.status_code == 400 and "Analyze a swing first" in r.json()["detail"]
+
+
+def test_bad_input_is_refused(client):
+    assert client.post("/api/range/practice", json={"family": "nope"}).status_code == 400
+    assert client.post("/api/range/from-swings", json={"swings": [], "bucket": "medium"}).status_code == 400
+    assert client.post("/api/range/from-swings", json={"swings": [{"session": "a", "clip": "b"}],
+                                                       "bucket": 5000}).status_code == 400
+
+
+def test_files_outside_the_sessions_folder_cant_be_read(client):
+    for p in ("/api/sessions/..%2F..%2Fetc/images/passwd", "/api/sessions/x/images/..%2F..%2F..%2Fserver.py"):
+        assert client.get(p).status_code == 404, p
+    # /media/../server.py normalises to /server.py: the app's index.html answers, never the file
+    for p in ("/media/..%2Fserver.py", "/models/..%2Fserver.py", "/server.py", "/routes/common.py"):
+        r = client.get(p)
+        assert "FastAPI" not in r.text and "import " not in r.text, p
+
+
+def test_removed_endpoints_are_gone(client):
+    assert client.get("/api/practice").status_code == 404
+    assert client.get("/api/checkins/1").status_code == 404

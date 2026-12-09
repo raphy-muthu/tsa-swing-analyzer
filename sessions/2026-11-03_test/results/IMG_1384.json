@@ -1,0 +1,765 @@
+{
+  "clip": "sessions/2026-11-03_test/clips/IMG_1384.mp4",
+  "lefty": false,
+  "fps": 60.0,
+  "stride": 1,
+  "events": {
+    "address": 172,
+    "takeaway": 188,
+    "top": 226,
+    "impact": 241
+  },
+  "event_frames": {
+    "address": 172,
+    "takeaway": 188,
+    "top": 226,
+    "impact": 241
+  },
+  "event_ms": {
+    "address": 2866.7,
+    "takeaway": 3133.3,
+    "top": 3766.7,
+    "impact": 4016.7
+  },
+  "impact_source": "audio",
+  "metrics": {
+    "hip_bend": 26.473,
+    "knee_bend": 17.682,
+    "hip_depth": 0.118,
+    "chest_over_toes": -0.047,
+    "hand_reach": 0.26,
+    "hand_height": -0.139,
+    "spine_change_top": -6.791,
+    "spine_change_impact": -4.551,
+    "head_rise_impact": -0.184,
+    "head_toward_ball_impact": -0.169,
+    "early_extension": -0.001,
+    "trail_elbow_top": -0.289,
+    "trail_knee_change_top": 1.119
+  },
+  "score": {
+    "metrics": [
+      {
+        "key": "hip_bend",
+        "label": "Hip bend",
+        "phase": "setup",
+        "unit": "\u00b0",
+        "value": 26.473,
+        "p15": 22.663,
+        "p50": 28.676,
+        "p85": 32.471,
+        "urgency": 2,
+        "urgency_raw": 1.73,
+        "priority": 1,
+        "issue": null
+      },
+      {
+        "key": "knee_bend",
+        "label": "Knee bend",
+        "phase": "setup",
+        "unit": "\u00b0",
+        "value": 17.682,
+        "p15": 18.555,
+        "p50": 26.085,
+        "p85": 33.483,
+        "urgency": 3,
+        "urgency_raw": 3.21,
+        "priority": 2,
+        "issue": "legs too straight"
+      },
+      {
+        "key": "hip_depth",
+        "label": "Hip depth",
+        "phase": "setup",
+        "unit": "torso",
+        "value": 0.118,
+        "p15": 0.034,
+        "p50": 0.087,
+        "p85": 0.138,
+        "urgency": 2,
+        "urgency_raw": 2.22,
+        "priority": 3,
+        "issue": null
+      },
+      {
+        "key": "chest_over_toes",
+        "label": "Chest over toes",
+        "phase": "setup",
+        "unit": "torso",
+        "value": -0.047,
+        "p15": -0.012,
+        "p50": 0.061,
+        "p85": 0.143,
+        "urgency": 4,
+        "urgency_raw": 4.35,
+        "priority": 4,
+        "issue": "chest behind the toes"
+      },
+      {
+        "key": "hand_reach",
+        "label": "Hand reach",
+        "phase": "setup",
+        "unit": "torso",
+        "value": 0.26,
+        "p15": 0.114,
+        "p50": 0.214,
+        "p85": 0.293,
+        "urgency": 2,
+        "urgency_raw": 2.16,
+        "priority": 5,
+        "issue": null
+      },
+      {
+        "key": "hand_height",
+        "label": "Hand height",
+        "phase": "setup",
+        "unit": "torso",
+        "value": -0.139,
+        "p15": -0.229,
+        "p50": -0.142,
+        "p85": -0.039,
+        "urgency": 1,
+        "urgency_raw": 1.06,
+        "priority": 6,
+        "issue": null
+      },
+      {
+        "key": "spine_change_top",
+        "label": "Spine angle at top",
+        "phase": "top",
+        "unit": "\u00b0",
+        "value": -6.791,
+        "p15": -7.26,
+        "p50": -2.821,
+        "p85": 1.83,
+        "urgency": 3,
+        "urgency_raw": 2.79,
+        "priority": 8,
+        "issue": null
+      },
+      {
+        "key": "trail_elbow_top",
+        "label": "Trail elbow at top",
+        "phase": "top",
+        "unit": "torso",
+        "value": -0.289,
+        "p15": -0.173,
+        "p50": -0.067,
+        "p85": 0.047,
+        "urgency": 6,
+        "urgency_raw": 6.02,
+        "priority": 9,
+        "issue": "trail elbow pinned low"
+      },
+      {
+        "key": "trail_knee_change_top",
+        "label": "Trail knee at top",
+        "phase": "top",
+        "unit": "\u00b0",
+        "value": 1.119,
+        "p15": -15.284,
+        "p50": -7.87,
+        "p85": 1.464,
+        "urgency": 3,
+        "urgency_raw": 2.93,
+        "priority": 10,
+        "issue": null
+      },
+      {
+        "key": "early_extension",
+        "label": "Early extension",
+        "phase": "impact",
+        "unit": "torso",
+        "value": -0.001,
+        "p15": 0.003,
+        "p50": 0.086,
+        "p85": 0.153,
+        "urgency": 3,
+        "urgency_raw": 3.0,
+        "priority": 7,
+        "issue": "hips moving away from ball"
+      },
+      {
+        "key": "spine_change_impact",
+        "label": "Spine angle at impact",
+        "phase": "impact",
+        "unit": "\u00b0",
+        "value": -4.551,
+        "p15": -12.468,
+        "p50": -6.914,
+        "p85": -1.985,
+        "urgency": 2,
+        "urgency_raw": 1.96,
+        "priority": 11,
+        "issue": null
+      },
+      {
+        "key": "head_rise_impact",
+        "label": "Head height at impact",
+        "phase": "impact",
+        "unit": "torso",
+        "value": -0.184,
+        "p15": -0.187,
+        "p50": -0.102,
+        "p85": -0.012,
+        "urgency": 3,
+        "urgency_raw": 2.93,
+        "priority": 12,
+        "issue": null
+      },
+      {
+        "key": "head_toward_ball_impact",
+        "label": "Head in/out at impact",
+        "phase": "impact",
+        "unit": "torso",
+        "value": -0.169,
+        "p15": -0.167,
+        "p50": -0.08,
+        "p85": 0.01,
+        "urgency": 3,
+        "urgency_raw": 3.0,
+        "priority": 13,
+        "issue": "head moving away from ball"
+      }
+    ],
+    "phases": {
+      "setup": 4,
+      "top": 6,
+      "impact": 3
+    },
+    "overall": 6,
+    "fix_first": {
+      "key": "trail_elbow_top",
+      "label": "Trail elbow at top",
+      "phase": "top",
+      "unit": "torso",
+      "value": -0.289,
+      "p15": -0.173,
+      "p50": -0.067,
+      "p85": 0.047,
+      "urgency": 6,
+      "urgency_raw": 6.02,
+      "priority": 9,
+      "issue": "trail elbow pinned low"
+    },
+    "ranked": [
+      "trail_elbow_top",
+      "chest_over_toes"
+    ]
+  },
+  "swing_no": 1,
+  "clip_base": "IMG_1384",
+  "images": {
+    "setup": "IMG_1384_setup.jpg",
+    "top": "IMG_1384_top.jpg",
+    "impact": "IMG_1384_impact.jpg"
+  },
+  "keypoints": {
+    "setup": [
+      [
+        0.5469,
+        0.3509
+      ],
+      [
+        0.544,
+        0.3353
+      ],
+      [
+        0.5423,
+        0.334
+      ],
+      [
+        0.5409,
+        0.3326
+      ],
+      [
+        0.5428,
+        0.3368
+      ],
+      [
+        0.5404,
+        0.3365
+      ],
+      [
+        0.5381,
+        0.3361
+      ],
+      [
+        0.5193,
+        0.3297
+      ],
+      [
+        0.5163,
+        0.3329
+      ],
+      [
+        0.5289,
+        0.3601
+      ],
+      [
+        0.5275,
+        0.3603
+      ],
+      [
+        0.4561,
+        0.3777
+      ],
+      [
+        0.4476,
+        0.4018
+      ],
+      [
+        0.4574,
+        0.4863
+      ],
+      [
+        0.4785,
+        0.5213
+      ],
+      [
+        0.4955,
+        0.5529
+      ],
+      [
+        0.5158,
+        0.6122
+      ],
+      [
+        0.4955,
+        0.5746
+      ],
+      [
+        0.5246,
+        0.6345
+      ],
+      [
+        0.5022,
+        0.5697
+      ],
+      [
+        0.5343,
+        0.6331
+      ],
+      [
+        0.5011,
+        0.5645
+      ],
+      [
+        0.5297,
+        0.626
+      ],
+      [
+        0.3749,
+        0.5533
+      ],
+      [
+        0.3441,
+        0.56
+      ],
+      [
+        0.4157,
+        0.6894
+      ],
+      [
+        0.376,
+        0.7082
+      ],
+      [
+        0.4151,
+        0.8386
+      ],
+      [
+        0.3526,
+        0.8866
+      ],
+      [
+        0.4001,
+        0.8628
+      ],
+      [
+        0.3325,
+        0.9197
+      ],
+      [
+        0.4939,
+        0.8583
+      ],
+      [
+        0.4292,
+        0.9292
+      ]
+    ],
+    "top": [
+      [
+        0.5973,
+        0.3694
+      ],
+      [
+        0.5975,
+        0.3571
+      ],
+      [
+        0.598,
+        0.3575
+      ],
+      [
+        0.5985,
+        0.3581
+      ],
+      [
+        0.589,
+        0.3549
+      ],
+      [
+        0.5835,
+        0.3534
+      ],
+      [
+        0.5782,
+        0.352
+      ],
+      [
+        0.5845,
+        0.3586
+      ],
+      [
+        0.5631,
+        0.3509
+      ],
+      [
+        0.5854,
+        0.3809
+      ],
+      [
+        0.5774,
+        0.3783
+      ],
+      [
+        0.5733,
+        0.4161
+      ],
+      [
+        0.4742,
+        0.3803
+      ],
+      [
+        0.4729,
+        0.3939
+      ],
+      [
+        0.3943,
+        0.4313
+      ],
+      [
+        0.3765,
+        0.3477
+      ],
+      [
+        0.3583,
+        0.359
+      ],
+      [
+        0.3514,
+        0.3398
+      ],
+      [
+        0.3378,
+        0.3416
+      ],
+      [
+        0.3485,
+        0.3305
+      ],
+      [
+        0.3398,
+        0.335
+      ],
+      [
+        0.3579,
+        0.3366
+      ],
+      [
+        0.349,
+        0.3421
+      ],
+      [
+        0.4832,
+        0.5834
+      ],
+      [
+        0.4204,
+        0.5748
+      ],
+      [
+        0.5433,
+        0.7034
+      ],
+      [
+        0.4561,
+        0.7207
+      ],
+      [
+        0.4943,
+        0.8358
+      ],
+      [
+        0.435,
+        0.891
+      ],
+      [
+        0.4761,
+        0.8569
+      ],
+      [
+        0.4122,
+        0.9214
+      ],
+      [
+        0.5616,
+        0.8619
+      ],
+      [
+        0.5021,
+        0.9297
+      ]
+    ],
+    "impact": [
+      [
+        0.5514,
+        0.3583
+      ],
+      [
+        0.5548,
+        0.345
+      ],
+      [
+        0.5534,
+        0.3436
+      ],
+      [
+        0.5523,
+        0.3427
+      ],
+      [
+        0.5546,
+        0.3455
+      ],
+      [
+        0.5534,
+        0.3446
+      ],
+      [
+        0.5525,
+        0.3438
+      ],
+      [
+        0.5335,
+        0.3352
+      ],
+      [
+        0.5362,
+        0.338
+      ],
+      [
+        0.5337,
+        0.3657
+      ],
+      [
+        0.534,
+        0.3653
+      ],
+      [
+        0.458,
+        0.3298
+      ],
+      [
+        0.4799,
+        0.3769
+      ],
+      [
+        0.4635,
+        0.4376
+      ],
+      [
+        0.5062,
+        0.485
+      ],
+      [
+        0.493,
+        0.4987
+      ],
+      [
+        0.561,
+        0.5485
+      ],
+      [
+        0.4949,
+        0.5109
+      ],
+      [
+        0.5749,
+        0.5665
+      ],
+      [
+        0.4993,
+        0.5112
+      ],
+      [
+        0.5796,
+        0.5602
+      ],
+      [
+        0.4993,
+        0.5083
+      ],
+      [
+        0.5754,
+        0.5553
+      ],
+      [
+        0.3902,
+        0.5135
+      ],
+      [
+        0.3961,
+        0.5316
+      ],
+      [
+        0.4238,
+        0.6624
+      ],
+      [
+        0.4223,
+        0.6856
+      ],
+      [
+        0.4293,
+        0.8219
+      ],
+      [
+        0.3753,
+        0.876
+      ],
+      [
+        0.4129,
+        0.8478
+      ],
+      [
+        0.3431,
+        0.9049
+      ],
+      [
+        0.501,
+        0.8457
+      ],
+      [
+        0.4435,
+        0.9287
+      ]
+    ]
+  },
+  "joints": {
+    "hip_bend": 24,
+    "knee_bend": 26,
+    "hip_depth": 24,
+    "chest_over_toes": 12,
+    "hand_reach": 16,
+    "hand_height": 16,
+    "spine_change_top": 12,
+    "trail_elbow_top": 14,
+    "trail_knee_change_top": 26,
+    "early_extension": 24,
+    "spine_change_impact": 12,
+    "head_rise_impact": 0,
+    "head_toward_ball_impact": 0
+  },
+  "plan": {
+    "focus": {
+      "key": "trail_elbow_top",
+      "label": "Trail elbow at top",
+      "phase": "top",
+      "urgency": 6,
+      "issue": "trail elbow pinned low",
+      "headline": "Your trail elbow is pinned low at the top.",
+      "why": "An elbow pinned too tight shortens the backswing and can trap the club behind you.",
+      "joint": 14,
+      "drills": [
+        {
+          "name": "Wide takeaway",
+          "how": "Feel the hands stay farther from the chest going back. Let the elbow fold only at the end.",
+          "dose": "2 x 10"
+        }
+      ],
+      "steps": [
+        {
+          "name": "Wide takeaway",
+          "dose": "2 x 10",
+          "cue": "Hands stay away from your chest going back.",
+          "how": "Feel the hands stay farther from the chest going back. Let the elbow fold only at the end.",
+          "minutes": 5
+        },
+        {
+          "name": "Swings with the feel",
+          "dose": "10 at 70%",
+          "cue": "Make full swings slowly enough to feel the drill.",
+          "how": "Hit 10 balls at about 70% speed, thinking only about the drill's feel. Ignore where the ball goes.",
+          "minutes": 5
+        },
+        {
+          "name": "Normal swings",
+          "dose": "10 at full speed",
+          "cue": "Swing normally and let the feel take over.",
+          "how": "Hit 10 balls at your normal speed. Check whether the feel survives at full speed.",
+          "minutes": 5
+        }
+      ],
+      "minutes": 15,
+      "target": "urgency 4 or lower: back inside the outer pro range",
+      "check": "Re-record 10 swings after a week of practice and compare the session score."
+    },
+    "next": {
+      "key": "chest_over_toes",
+      "label": "Chest over toes",
+      "phase": "setup",
+      "urgency": 4,
+      "issue": "chest behind the toes",
+      "headline": "Your chest sits behind your toes at address.",
+      "why": "Chest behind the toes means weight is in the heels and the hands get pushed away.",
+      "joint": 12,
+      "drills": [
+        {
+          "name": "Shoulder plumb line",
+          "how": "Hold a club against the front of your trail shoulder and let it hang. It should point at your toes.",
+          "dose": "10 setups"
+        }
+      ],
+      "steps": [
+        {
+          "name": "Shoulder plumb line",
+          "dose": "10 setups",
+          "cue": "The hanging club points at your toes.",
+          "how": "Hold a club against the front of your trail shoulder and let it hang. It should point at your toes.",
+          "minutes": 2
+        },
+        {
+          "name": "Swings with the feel",
+          "dose": "10 at 70%",
+          "cue": "Make full swings slowly enough to feel the drill.",
+          "how": "Hit 10 balls at about 70% speed, thinking only about the drill's feel. Ignore where the ball goes.",
+          "minutes": 5
+        },
+        {
+          "name": "Normal swings",
+          "dose": "10 at full speed",
+          "cue": "Swing normally and let the feel take over.",
+          "how": "Hit 10 balls at your normal speed. Check whether the feel survives at full speed.",
+          "minutes": 5
+        }
+      ],
+      "minutes": 12,
+      "target": "urgency 4 or lower: back inside the outer pro range",
+      "check": "Re-record 10 swings after a week of practice and compare the session score."
+    },
+    "schedule": "3 practice sessions a week, then record a new session."
+  }
+}

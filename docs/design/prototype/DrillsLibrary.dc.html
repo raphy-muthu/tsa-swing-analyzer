@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drills library</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #6ee7a8;outline-offset:2px}
+@keyframes rise-in{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.rise-kids>*{animation:rise-in .45s cubic-bezier(.2,.8,.2,1) both}
+.rise-kids>:nth-child(2){animation-delay:0.06s}
+.rise-kids>:nth-child(3){animation-delay:0.12s}
+.rise-kids>:nth-child(4){animation-delay:0.18s}
+.rise-kids>:nth-child(5){animation-delay:0.24s}
+.rise-kids>:nth-child(6){animation-delay:0.30s}
+.rise-kids>:nth-child(7){animation-delay:0.36s}
+.rise-kids>:nth-child(8){animation-delay:0.42s}
+.rise-kids>:nth-child(9){animation-delay:0.48s}
+.rise-kids>nav{animation:none}
+@media (prefers-reduced-motion: reduce){.rise-kids>*{animation:none}}
+a,button{transition:transform .14s ease, filter .14s ease}
+a:active,button:active{transform:scale(.97);filter:brightness(1.12)}
+.no-press:active{transform:none;filter:none}
+@media (prefers-reduced-motion: reduce){a,button{transition:none}a:active,button:active{transform:none}}
+b,strong,h1,h2,h3{font-weight:800}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; padding: 0 20px; display: flex; flex-direction: column; gap: 0; background: {{bg}}; color: {{ink}}; overflow: hidden">
+  <div class="rise-kids" style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin: 0 -20px; padding: 60px 20px 24px; display: flex; flex-direction: column; gap: 28px">
+
+  <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1">Drills</h1>
+
+  <a href="FaultPage.dc.html" style="display: flex; gap: 16px; padding: 10px; border-radius: 24px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+    <span style="flex: none; width: 124px; height: 148px; border-radius: 18px; background: oklch(0.24 0.01 160); display: flex; align-items: center; justify-content: center; overflow: hidden"><img src="/diagrams/bag-at-impact-right.svg" alt="" style="display: block; height: 132px; width: 110px; object-fit: contain"></span>
+    <span style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding-right: 6px">
+      <span style="font-size: 13px; font-weight: 800; letter-spacing: .06em; color: {{eyebrow}}">YOUR FOCUS</span>
+      <span style="display: flex; flex-direction: column; gap: 2px"><b style="font-size: 24px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1">Hips push toward the ball</b><span style="font-size: 13px; color: {{mute}}">Early extension</span></span>
+      <span style="display: flex; align-items: center; gap: 10px"><span style="position: relative; flex: none; width: 34px; height: 34px; border-radius: 9px; box-shadow: inset 0 0 0 2.5px {{bad}}; display: grid; place-items: center; font-size: 17px; font-weight: 800; color: {{bad}}">9<i style="position: absolute; inset: 5px; border-radius: 5px; box-shadow: inset 0 0 0 2px {{bad}}"></i></span><span style="font-size: 15px; color: {{mute}}">4 drills</span></span>
+    </span>
+  </a>
+
+  <section style="display: flex; flex-direction: column; gap: 12px">
+    <h3 style="margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .06em; color: {{mute}}">ALL FAULTS</h3>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <a href="FaultPage.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 12px; border-radius: 22px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+      <span style="height: 116px; border-radius: 16px; background: oklch(0.24 0.01 160); display: flex; align-items: center; justify-content: center; overflow: hidden"><img src="/diagrams/headcover-at-the-top-right.svg" alt="" style="display: block; height: 104px; width: 104px; object-fit: contain"></span>
+      <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px"><b style="font-size: 17px; font-weight: 800; line-height: 1.2">Trail arm</b><span style="position: relative; flex: none; width: 30px; height: 30px; border-radius: 8px; box-shadow: inset 0 0 0 2.5px {{warn}}; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: {{warn}}">5</span></span>
+    </a>
+    <a href="FaultPage.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 12px; border-radius: 22px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+      <span style="height: 116px; border-radius: 16px; background: oklch(0.24 0.01 160); display: flex; align-items: center; justify-content: center; overflow: hidden"><img src="/diagrams/club-on-the-cap-right.svg" alt="" style="display: block; height: 104px; width: 104px; object-fit: contain"></span>
+      <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px"><b style="font-size: 17px; font-weight: 800; line-height: 1.2">Head movement</b><span style="position: relative; flex: none; width: 30px; height: 30px; border-radius: 8px; box-shadow: inset 0 0 0 2.5px {{warn}}; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: {{warn}}">5</span></span>
+    </a>
+    <a href="FaultPage.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 12px; border-radius: 22px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+      <span style="height: 116px; border-radius: 16px; background: oklch(0.24 0.01 160); display: flex; align-items: center; justify-content: center; overflow: hidden"><img src="/diagrams/hang-and-grip-right.svg" alt="" style="display: block; height: 104px; width: 104px; object-fit: contain"></span>
+      <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px"><b style="font-size: 17px; font-weight: 800; line-height: 1.2">Arm hang</b><span style="position: relative; flex: none; width: 30px; height: 30px; border-radius: 8px; box-shadow: inset 0 0 0 2.5px {{warn}}; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: {{warn}}">4</span></span>
+    </a>
+    <a href="FaultPage.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 12px; border-radius: 22px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+      <span style="height: 116px; border-radius: 16px; background: oklch(0.24 0.01 160); display: flex; align-items: center; justify-content: center; overflow: hidden"><img src="/diagrams/setup-reps-right.svg" alt="" style="display: block; height: 104px; width: 104px; object-fit: contain"></span>
+      <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px"><b style="font-size: 17px; font-weight: 800; line-height: 1.2">Address posture</b><span style="position: relative; flex: none; width: 30px; height: 30px; border-radius: 999px; box-shadow: inset 0 0 0 2.5px {{good}}; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: {{good}}">3</span></span>
+    </a>
+    <a href="FaultPage.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 12px; border-radius: 22px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+      <span style="height: 116px; border-radius: 16px; background: oklch(0.24 0.01 160); display: flex; align-items: center; justify-content: center; overflow: hidden"><img src="/diagrams/tall-turn-half-swings-right.svg" alt="" style="display: block; height: 104px; width: 104px; object-fit: contain"></span>
+      <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px"><b style="font-size: 17px; font-weight: 800; line-height: 1.2">Backswing posture</b><span style="position: relative; flex: none; width: 30px; height: 30px; border-radius: 999px; box-shadow: inset 0 0 0 2.5px {{good}}; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: {{good}}">3</span></span>
+    </a>
+    </div>
+  </section>
+
+  </div>
+
+  <nav style="margin: 0 -20px; height: 83px; padding: 8px 8px 0; box-sizing: border-box; display: flex; justify-content: space-around; align-items: flex-start; background: {{bg}}; box-shadow: inset 0 1px 0 {{line}}">
+    <a href="Progress.dc.html" style="min-width: 88px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 500; color: {{faint}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16M7 17v-5M12 17V7M17 17v-8"></path></svg>Progress
+    </a>
+    <a href="RangeStart.dc.html" style="min-width: 88px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 500; color: {{faint}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="2.5"></circle></svg>Range
+    </a>
+    <a href="DrillsLibrary.dc.html" aria-current="page" style="min-width: 88px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 500; color: {{ink}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"></path></svg>Drills
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"light":{"editor":"boolean","default":false},"$preview":{"width":390,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const l = this.props.light ?? false;
+    return {
+      bg: l ? 'oklch(0.97 0.004 150)' : 'oklch(0.97 0.006 95)',
+      ink: l ? 'oklch(0.19 0.01 165)' : 'oklch(0.17 0 0)',
+      raise2: l ? 'oklch(0.94 0.005 150)' : 'oklch(0.93 0.006 95)',
+      card: l ? 'oklch(0.17 0 0)' : '#ffffff',
+      edge: l ? 'oklch(0 0 0 / 0.05)' : 'oklch(0 0 0 / 0.07)',
+      line: l ? 'oklch(0.9 0.005 150)' : 'oklch(0.88 0.006 95)',
+      mute: l ? 'oklch(0.45 0.012 160)' : 'oklch(0.42 0 0)',
+      faint: l ? 'oklch(0.58 0.01 160)' : 'oklch(0.6 0 0)',
+      acc: l ? 'oklch(0.45 0.11 155)' : 'oklch(0.17 0 0)',
+      good: l ? 'oklch(0.5 0.13 152)' : 'oklch(0.52 0.15 150)',
+      bad: l ? 'oklch(0.53 0.19 27)' : 'oklch(0.55 0.21 27)',
+      warn: l ? 'oklch(0.56 0.13 62)' : 'oklch(0.6 0.15 62)',
+      eyebrow: l ? 'oklch(0.5 0.11 75)' : '#F4C542'
+    };
+  }
+}
+</script>
+</body>
+</html>

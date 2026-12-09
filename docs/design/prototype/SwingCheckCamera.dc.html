@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swing check, live camera</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #6ee7a8;outline-offset:3px}
+@keyframes rec-blink{50%{opacity:.25}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rec-dot{animation:rec-blink 1s steps(2,start) infinite}
+.spin{animation:spin .9s linear infinite}
+@media (prefers-reduced-motion: reduce){.rec-dot,.spin{animation:none}}
+a,button{transition:transform .14s ease, filter .14s ease}
+a:active,button:active{transform:scale(.97);filter:brightness(1.12)}
+.no-press:active{transform:none;filter:none}
+@media (prefers-reduced-motion: reduce){a,button{transition:none}a:active,button:active{transform:none}}
+b,strong,h1,h2,h3{font-weight:800}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #000000; color: #ffffff">
+
+  <img src="FRAME:impact" alt="Live camera view from behind the golfer" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain">
+
+  <button onClick="{{ advance }}" aria-label="Prototype: show the next camera state" style="position: absolute; inset: 0; border: 0; padding: 0; background: transparent; box-shadow: inset 0 0 0 {{ edge }}px oklch(0.65 0.2 28)"></button>
+
+  <sc-if value="{{ showGuide }}" hint-placeholder-val="{{ true }}">
+    <div aria-hidden="true" style="position: absolute; left: 50px; top: 176px; width: 272px; height: 584px; border-radius: 28px; border: 3px {{ guideStyle }} {{ guideColor }}; pointer-events: none"></div>
+  </sc-if>
+
+  <div style="position: absolute; left: 16px; right: 16px; top: 54px; display: flex; justify-content: space-between; align-items: center; pointer-events: none">
+    <span style="padding: 10px 14px; border-radius: 999px; background: rgba(0,0,0,.6); font-size: 15px; font-weight: 800">Swing check · 5 of 7</span>
+    <a href="SessionPlan.dc.html" aria-label="Pause, back to the session" style="pointer-events: auto; width: 48px; height: 48px; border-radius: 999px; border: 0; background: rgba(0,0,0,.6); color: #ffffff; display: grid; place-items: center; text-decoration: none; box-sizing: border-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg>
+    </a>
+  </div>
+
+  <div role="status" aria-live="polite" style="position: absolute; left: 16px; right: 16px; top: 118px; display: flex; justify-content: center; pointer-events: none">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 999px; background: {{ pillBg }}; color: {{ pillInk }}; font-size: 17px; font-weight: 800">
+      <sc-if value="{{ isRec }}" hint-placeholder-val="{{ false }}">
+        <i class="rec-dot" style="width: 12px; height: 12px; border-radius: 999px; background: #ffffff"></i>
+      </sc-if>
+      <sc-if value="{{ isReady }}" hint-placeholder-val="{{ false }}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"></path></svg>
+      </sc-if>
+      <sc-if value="{{ isSaved }}" hint-placeholder-val="{{ false }}">
+        <i class="spin" style="width: 16px; height: 16px; border-radius: 999px; border: 2.5px solid currentColor; border-right-color: transparent; box-sizing: border-box"></i>
+      </sc-if>
+      <span>{{ status }}</span>
+    </div>
+  </div>
+
+  <sc-if value="{{ isSaved }}" hint-placeholder-val="{{ false }}">
+    <a href="SwingCheckResult.dc.html" style="position: absolute; left: 24px; right: 24px; bottom: 90px; height: 60px; border-radius: 999px; background: #ffffff; color: #000; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none">Prototype: see result ›</a>
+  </sc-if>
+  <div style="position: absolute; left: 16px; right: 16px; bottom: 34px; display: flex; justify-content: center; pointer-events: none">
+    <span style="padding: 10px 16px; border-radius: 999px; background: rgba(0,0,0,.6); font-size: 15px; font-weight: 500; text-align: center">{{ hint }}</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["framing","ready","recording","saved"],"default":"framing"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { s: null }; }
+  renderVals() {
+    const order = ['framing', 'ready', 'recording', 'saved'];
+    const s = this.state.s ?? (this.props.state ?? 'framing');
+    const copy = {
+      framing:   { status: 'Step back to fit your feet', hint: 'Phone on your bag, down the target line' },
+      ready:     { status: 'Good spot. Swing when ready.', hint: 'It starts recording when you swing' },
+      recording: { status: 'Recording', hint: 'Hold your finish' },
+      saved:     { status: 'Got it. Measuring…', hint: 'Measuring early extension only' }
+    }[s];
+    return {
+      status: copy.status, hint: copy.hint,
+      isRec: s === 'recording', isReady: s === 'ready', isSaved: s === 'saved',
+      showGuide: s === 'framing' || s === 'ready',
+      guideStyle: s === 'ready' ? 'solid' : 'dashed',
+      guideColor: s === 'ready' ? 'oklch(0.8 0.14 155)' : 'rgba(255,255,255,.9)',
+      pillBg: s === 'ready' ? 'oklch(0.8 0.14 155)' : s === 'recording' ? 'oklch(0.54 0.2 28)' : 'rgba(0,0,0,.7)',
+      pillInk: s === 'ready' ? '#000000' : '#ffffff',
+      edge: s === 'recording' ? 6 : 0,
+      advance: () => this.setState({ s: order[(order.indexOf(s) + 1) % order.length] })
+    };
+  }
+}
+</script>
+</body>
+</html>

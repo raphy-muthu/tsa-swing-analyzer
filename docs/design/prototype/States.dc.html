@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App states</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #6ee7a8;outline-offset:2px}
+@keyframes st-shim{0%{opacity:.45}50%{opacity:.9}100%{opacity:.45}}
+.st-shim{animation:st-shim 1.4s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.st-shim{animation:none}}
+a,button{transition:transform .14s ease, filter .14s ease}
+a:active,button:active{transform:scale(.97);filter:brightness(1.12)}
+.no-press:active{transform:none;filter:none}
+@media (prefers-reduced-motion: reduce){a,button{transition:none}a:active,button:active{transform:none}}
+b,strong,h1,h2,h3{font-weight:800}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; padding: 60px 16px 0; display: flex; flex-direction: column; gap: 36px; background: {{bg}}; color: {{ink}}">
+
+  <sc-if value="{{ isUpdate }}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 16px; right: 16px; top: 52px; z-index: 2; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 8px 0 18px; border-radius: 999px; background: {{ink}}; color: {{bg}}">
+      <span style="flex: 1; font-size: 17px; font-weight: 800">New version ready</span>
+      <button style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: {{bg}}; color: {{ink}}; font-size: 15px; font-weight: 800">Reload</button>
+    </div>
+  </sc-if>
+
+  <div style="padding: 0 4px; display: flex; justify-content: space-between; align-items: baseline">
+    <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1">Progress</h1>
+  </div>
+
+  <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ true }}">
+    <section style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 28px 24px; border-radius: 24px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+      <span style="width: 120px; height: 150px; border-radius: 20px; background: oklch(0.24 0.01 160); display: flex; align-items: center; justify-content: center; overflow: hidden"><img src="/diagrams/bag-at-impact-right.svg" alt="" style="display: block; height: 130px; width: 100px; object-fit: contain"></span>
+      <h2 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em">No swings yet</h2>
+      <p style="margin: 0; font-size: 17px; color: {{mute}}">Film 1 or 2 to find your fault.</p>
+      <a href="RangeStart.dc.html" style="align-self: stretch; height: 52px; border-radius: 999px; border: 0; background: {{ink}}; color: {{bg}}; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box">Film my first swing</a>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+    <section aria-label="Loading" style="display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 24px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+      <i class="st-shim" style="display: block; width: 90px; height: 12px; border-radius: 6px; background: {{raise2}}; "></i><i class="st-shim" style="display: block; width: 85%; height: 30px; border-radius: 8px; background: {{raise2}}; "></i><i class="st-shim" style="display: block; width: 60%; height: 30px; border-radius: 8px; background: {{raise2}}; "></i>
+      <div style="display: flex; gap: 8px"><i class="st-shim" style="display: block; width: 80px; height: 32px; border-radius: 999px; background: {{raise2}}; "></i><i class="st-shim" style="display: block; width: 80px; height: 32px; border-radius: 999px; background: {{raise2}}; "></i></div>
+      <i class="st-shim" style="display: block; width: 100%; height: 52px; border-radius: 999px; background: {{raise2}}; "></i>
+    </section>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px"><i class="st-shim" style="display: block; width: 100%; height: 112px; border-radius: 20px; background: {{raise2}}; "></i><i class="st-shim" style="display: block; width: 100%; height: 112px; border-radius: 20px; background: {{raise2}}; "></i><i class="st-shim" style="display: block; width: 100%; height: 112px; border-radius: 20px; background: {{raise2}}; "></i></div>
+  </sc-if>
+
+  <sc-if value="{{ isOffline }}" hint-placeholder-val="{{ false }}">
+    <section style="display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 24px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}">
+      <span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 16px; background: {{raise2}}; display: grid; place-items: center">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path><path d="M4 3l16 16" stroke="{{bad}}"></path></svg>
+      </span>
+      <h2 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1">Can't reach your computer</h2>
+      <p style="margin: 0; font-size: 17px; color: {{mute}}">Check it's on and Swing Analyzer is running.</p>
+      <button style="height: 52px; border-radius: 999px; border: 0; background: {{ink}}; color: {{bg}}; font-size: 17px; font-weight: 800">Try again</button>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ isUpdate }}" hint-placeholder-val="{{ false }}">
+    <section style="display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 24px; background: {{card}}; box-shadow: inset 0 0 0 1px {{edge}}; opacity: .55">
+      <span style="font-size: 13px; font-weight: 800; letter-spacing: .04em; color: {{eyebrow}}">FIX FIRST</span>
+      <h2 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1">Hips push toward the ball</h2>
+    </section>
+  </sc-if>
+
+  <div style="flex: 1"></div>
+
+  <nav style="margin: 0 -16px; height: 83px; padding: 8px 8px 0; box-sizing: border-box; display: flex; justify-content: space-around; align-items: flex-start; background: {{bg}}; box-shadow: inset 0 1px 0 {{line}}">
+    <a href="Progress.dc.html" aria-current="page" style="min-width: 88px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 500; color: {{ink}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16M7 17v-5M12 17V7M17 17v-8"></path></svg>Progress
+    </a>
+    <a href="RangeStart.dc.html" style="min-width: 88px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 500; color: {{faint}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="2.5"></circle></svg>Range
+    </a>
+    <a href="DrillsLibrary.dc.html" style="min-width: 88px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 500; color: {{faint}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"></path></svg>Drills
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["empty","loading","offline","update"],"default":"empty"},"light":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const l = this.props.light ?? false, st = this.props.state ?? 'empty';
+    return {
+      isEmpty: st === 'empty', isLoading: st === 'loading', isOffline: st === 'offline', isUpdate: st === 'update',
+      bg: l ? 'oklch(0.97 0.004 150)' : 'oklch(0.97 0.006 95)',
+      ink: l ? 'oklch(0.19 0.01 165)' : 'oklch(0.17 0 0)',
+      card: l ? 'oklch(0.17 0 0)' : '#ffffff',
+      edge: l ? 'oklch(0 0 0 / 0.05)' : 'oklch(0 0 0 / 0.07)',
+      line: l ? 'oklch(0.9 0.005 150)' : 'oklch(0.88 0.006 95)',
+      raise2: l ? 'oklch(0.94 0.005 150)' : 'oklch(0.93 0.006 95)',
+      mute: l ? 'oklch(0.45 0.012 160)' : 'oklch(0.42 0 0)',
+      faint: l ? 'oklch(0.58 0.01 160)' : 'oklch(0.6 0 0)',
+      bad: l ? 'oklch(0.53 0.19 27)' : 'oklch(0.55 0.21 27)',
+      eyebrow: l ? 'oklch(0.5 0.11 75)' : '#F4C542'
+    };
+  }
+}
+</script>
+</body>
+</html>

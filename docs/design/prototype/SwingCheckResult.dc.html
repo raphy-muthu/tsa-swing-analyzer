@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swing check result</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #6ee7a8;outline-offset:3px}
+@keyframes chk-pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+@keyframes chk-rise{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+.chk-pop{animation:chk-pop .45s cubic-bezier(.2,.8,.2,1) .25s both}
+.chk-rise{animation:chk-rise .35s ease-out both}
+@media (prefers-reduced-motion: reduce){.chk-pop,.chk-rise{animation:none}}
+@keyframes chk-ring{from{transform:scale(1);opacity:.7}to{transform:scale(1.8);opacity:0}}
+@keyframes chk-land{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
+.chk-ring{animation:chk-ring .7s ease-out both}
+.chk-land{animation:chk-land .42s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion: reduce){.chk-ring,.chk-land{animation:none}}
+a,button{transition:transform .14s ease, filter .14s ease}
+a:active,button:active{transform:scale(.97);filter:brightness(1.12)}
+.no-press:active{transform:none;filter:none}
+@media (prefers-reduced-motion: reduce){a,button{transition:none}a:active,button:active{transform:none}}
+b,strong,h1,h2,h3{font-weight:800}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 60px 24px 34px; display: flex; flex-direction: column; background: {{ground}}; color: {{ink}}">
+
+  <div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px">
+    <span style="font-size: 17px; font-weight: 800">Swing check</span>
+    <span style="font-size: 15px; font-weight: 800; color: {{sub}}">5 of 7</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 10px" aria-hidden="true">
+    <i style="height: 6px; border-radius: 3px; background: {{ink}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{ink}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{ink}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{ink}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{ink}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{segOff}}"></i>
+    <i style="height: 6px; border-radius: 3px; background: {{segOff}}"></i>
+  </div>
+
+  <div class="chk-rise" style="animation-delay: 1.5s; margin-top: 20px; display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.03em">{{ title }}</h1>
+    <p style="margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; color: {{sub}}">{{ line }}</p>
+  </div>
+
+  <img src="FRAME:impact" alt="Your swing check at impact" style="display: block; margin-top: 18px; width: 100%; height: 380px; object-fit: contain; background: #000; border-radius: 24px;">
+
+  <div style="margin-top: 16px; display: flex; align-items: center; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 8px; flex: none">
+      <span aria-label="Before: 7, far off" style="position: relative; width: 48px; height: 48px; border-radius: 12px; box-shadow: inset 0 0 0 3px {{bad}}; display: grid; place-items: center; font-size: 24px; font-weight: 800; color: {{bad}}">7<i style="position: absolute; inset: 6px; border-radius: 7px; box-shadow: inset 0 0 0 2.5px {{bad}}"></i></span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"></path></svg>
+      <span style="position: relative; width: 48px; height: 48px; flex: none">
+        <sc-if value="{{ landed }}" hint-placeholder-val="{{ false }}"><i class="chk-ring" aria-hidden="true" style="position: absolute; inset: 0; border-radius: {{ radius }}px; box-shadow: inset 0 0 0 3px {{ nowColor }}"></i></sc-if>
+        <span class="{{ popClass }}" role="img" aria-label="{{ nowLabel }}" style="position: absolute; inset: 0; border-radius: {{ radius }}px; box-shadow: inset 0 0 0 3px {{ nowColor }}; display: grid; place-items: center; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; color: {{ nowColor }}; transition: border-radius .35s ease, box-shadow .3s ease, color .3s ease">{{ now }}<i aria-hidden="true" style="position: absolute; inset: 6px; border-radius: 7px; box-shadow: inset 0 0 0 2.5px {{ nowColor }}; opacity: {{ innerOpacity }}; transition: opacity .3s ease"></i></span>
+      </span>
+    </div>
+    <div style="display: flex; flex-direction: column; min-width: 0">
+      <span style="font-size: 15px; font-weight: 800; color: {{sub}}">Early extension</span>
+      <b style="font-size: 17px">{{ change }}</b>
+    </div>
+  </div>
+
+  <div style="flex: 1"></div>
+
+  <p style="margin: 0 0 12px; text-align: center; font-size: 15px; color: {{sub}}">{{ next }}</p>
+  <a href="{{ ctaHref }}" style="height: 72px; border-radius: 999px; background: {{ink}}; color: {{ground}}; font-size: 24px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none">{{ cta }}</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"result":{"editor":"enum","options":["pass","notyet"],"default":"pass"},"lightScreen":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { now: 7 }; }
+  componentDidMount(){ this.run(); }
+  componentDidUpdate(prev){ if ((prev.result ?? 'pass') !== (this.props.result ?? 'pass')) this.run(); }
+  componentWillUnmount(){ (this.timers || []).forEach(clearTimeout); }
+  run(){
+    (this.timers || []).forEach(clearTimeout);
+    this.setState({ now: 7 });
+    const end = (this.props.result ?? 'pass') === 'notyet' ? 6 : 3;
+    const seq = []; for (let n = 6; n >= end; n--) seq.push(n);
+    this.timers = seq.map((n, i) => setTimeout(() => this.setState({ now: n }), 600 + i * 240));
+  }
+  renderVals() {
+    const pass = (this.props.result ?? 'pass') !== 'notyet';
+    const light = this.props.lightScreen ?? false;
+    return {
+      pass, notPass: !pass,
+      ...(() => {
+        const n = this.state.now, end = pass ? 3 : 6;
+        const band = n >= 7 ? 'bad' : n >= 4 ? 'warn' : 'good';
+        const col = { bad: light ? 'oklch(0.53 0.19 27)' : 'oklch(0.55 0.21 27)', warn: light ? 'oklch(0.56 0.13 62)' : 'oklch(0.6 0.15 62)', good: light ? 'oklch(0.5 0.13 152)' : 'oklch(0.52 0.15 150)' }[band];
+        return { now: String(n), nowColor: col, radius: band === 'good' ? 24 : 12, innerOpacity: band === 'bad' ? 1 : 0,
+          landed: n === end, popClass: n === end ? 'chk-land' : '',
+          nowLabel: 'Now: ' + n + ', ' + { bad: 'far off', warn: 'unusual', good: 'pro range' }[band] };
+      })(),
+      title: pass ? 'Goal reached.' : 'Not yet.',
+      line: pass ? 'Your hips stayed back through impact, like the pros.' : 'Your hips still move toward the ball, but less than before.',
+      next: pass ? 'Next: New target every ball, 14 balls' : 'Next: Bag feel, 70% swings, 15 balls',
+      cta: pass ? 'Keep going' : 'Back to feel work',
+      ctaHref: pass ? 'Summary.dc.html' : 'Do.dc.html',
+      change: pass ? 'Far off → Pro range' : 'Far off → Unusual',
+      ground: light ? 'oklch(0.17 0 0)' : 'oklch(0.97 0.006 95)',
+      ink: light ? 'oklch(0.97 0.006 95)' : 'oklch(0.17 0 0)',
+      sub: light ? '#4d4d4d' : 'oklch(0.42 0 0)',
+      segOff: light ? '#cccccc' : 'oklch(0.88 0.006 95)',
+      good: light ? 'oklch(0.5 0.13 152)' : 'oklch(0.52 0.15 150)',
+      warn: light ? 'oklch(0.56 0.13 62)' : 'oklch(0.6 0.15 62)',
+      bad: light ? 'oklch(0.53 0.19 27)' : 'oklch(0.55 0.21 27)'
+    };
+  }
+}
+</script>
+</body>
+</html>

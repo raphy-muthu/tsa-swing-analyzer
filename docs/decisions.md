@@ -1,0 +1,103 @@
+# Design decisions
+
+Why the app works the way it does, including what was tried and dropped. Newest last.
+
+## Measuring the swing
+
+**Down-the-line camera only.** One angle keeps filming simple for any golfer (prop the phone behind
+you on the target line) and matches the reference data: GolfDB's down-the-line swings. Face-on
+would need a second reference set and a second filming step.
+
+**MediaPipe pose, heavy model, on the computer.** It runs without a GPU and gives 33 body points
+per frame. Analysis uses the heavy (most accurate) model and runs on the Mac, not the phone, so
+analysis quality doesn't depend on the phone.
+
+**Phases from the hands alone.** Hand height over a swing always has the same shape: flat, rise,
+peak, sharp drop into a V, rise. Impact is the deepest point of the V, the top is the end of the
+peak, takeaway is when hand speed passes 15% of its backswing peak, and address is the stillest
+stretch before that. Settings were tuned on half of GolfDB and checked on the other half
+(`eval_phases.py`): on the held-out half, impact is within 5 frames 97% of the time, the top 78%,
+and the address frame has the same posture 90% of the time.
+
+**Impact by sound on phone video.** GolfDB's slow-motion TV footage has no reliable sound, so
+there the hands' low point (+3 frames) is used. Phone video has the click of the ball, which is
+exact. Range mode finds impact by sound first and runs pose only around it (about 30 s a swing).
+
+**Sizes in torso lengths.** Every distance is divided by the shoulder-to-hip length, so a tall
+golfer far from the camera and a short golfer close to it compare directly.
+
+**Swing plane from the video, no extra model (Dec 3).** With the hands at hip height going back
+and coming down, the angle between the shaft and the hands-to-ball line says steep (+, over the
+top) or flat (-, stuck). The shaft is found as the thin line coming out of the hands that also
+moved compared with the background. Tracking the club with SAM 2 was tried first; it was too slow
+and lost the thin shaft. The plane is left out when the club can't be seen (about 1 swing in 3
+going back, 1 in 4 coming down) rather than guessed.
+
+## Scoring
+
+**1-10 against tour percentiles.** 1-3 inside the middle 70% of pros, 3-6 among the outer pros,
+6-10 beyond nearly all of them. A number golfers already understand ("lower is better") and that
+means the same thing for every measurement.
+
+**Noise subtracted first.** Each measurement has a noise value in `data/ranges.json` (how far one
+reading can be off from frame to frame). It's taken off before scoring, so pose jitter alone can't
+raise a score.
+
+**Worst, not average.** A phase's score is its worst measurement, and the swing's score is its
+worst phase. One bad fault is the thing to fix; averaging would hide it.
+
+**Style isn't a fault.** A pinned-low trail elbow isn't on TPI's list of swing faults, and a flying
+elbow is "not necessarily a fault." Their urgency still shows honestly, but they're ranked lower
+when choosing what to fix.
+
+**Re-score on every read.** Measurements are stored; scores are recomputed each time a screen
+loads. Scoring improvements apply to old sessions without re-analyzing video.
+
+## Practice
+
+**Fix one thing.** The top fault at 4 or above is the session's focus. If the evidence is thin (a
+single swing at 4, or two swings that disagree) the app says so in one line and coaches it anyway:
+the check swing will tell. Only when nothing is above 3 does the session become a target session.
+
+**A ladder per fault: Hold, Slow, 70%, Full.** Severe faults (7+) start at Hold, others at Slow. A
+session climbs from easy and blocked to realistic and random (warm-up, drill, feel, check swing,
+new target every ball, play holes), following the practice research on blocked vs. random
+practice and the challenge point.
+
+**The check swing is the retest.** One filmed swing mid-session re-measures the focus. Passed:
+the rest of the bucket goes to targets and holes, and next time the ladder starts a level higher.
+Not yet: the rest of the bucket goes back to drill and feel work, so the last balls aren't spent
+grooving the old move.
+
+**No per-ball logging.** Each drill's prop (bag, headcover, tee) gives its own feedback. One
+optional "How did that feel?" per block is the only input during a session.
+
+**Common gear only.** Drills use a club, balls, tees, the golf bag, a headcover or towel, and a
+phone. No alignment sticks, walls or chairs, so any golfer can do every drill.
+
+**Learn once.** The first time a drill appears the app teaches it in four pages. After that it
+shows only the swing thought (cues of six words or fewer, pointing at the club or a prop, not a
+body part).
+
+## Visuals
+
+**From pose data, not filmed demos.** The "You vs. a typical pro" photo overlay and the right/wrong
+drill diagrams are drawn from the median pro skeleton (`data/pro_pose.json`). Every drill gets a
+picture without filming 33 demos.
+
+## The app
+
+**Phone web app served by the Mac.** No app store, works on any phone. The camera needs https, so
+the server makes a self-signed certificate for the Mac's Wi-Fi address.
+
+**Engine, server and app are separate.** The app only talks to `/api`; the engine runs as a
+separate process per analysis. The engine can change without touching the app.
+
+**Design in Claude Design first.** Screens were designed as HTML prototypes (`docs/design/`)
+before being built, then tested on a phone in Safari.
+
+## Dropped
+
+- **10-swing Full analysis** (removed Dec 2): range sessions with 1-2 swings became the only way to film.
+- **The old Practice tab and check-ins** (removed Dec 6): replaced by range sessions and the check swing.
+- **SAM 2 club tracking**: too slow and lost the shaft (see Swing plane above).

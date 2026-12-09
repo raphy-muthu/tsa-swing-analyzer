@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>First run</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #6ee7a8;outline-offset:2px}
+.pg-track{transition:transform .38s cubic-bezier(.2,.9,.25,1)}
+.pg-drag{transition:none}
+img{-webkit-user-drag:none;user-select:none}
+@media (prefers-reduced-motion: reduce){.pg-track{transition:none}}
+a,button{transition:transform .14s ease, filter .14s ease}
+a:active,button:active{transform:scale(.97);filter:brightness(1.12)}
+.no-press:active{transform:none;filter:none}
+@media (prefers-reduced-motion: reduce){a,button{transition:none}a:active,button:active{transform:none}}
+b,strong,h1,h2,h3{font-weight:800}
+</style>
+</helmet>
+<div onPointerDown="{{ down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" style="width: 390px; height: 844px; box-sizing: border-box; padding: 60px 24px 34px; display: flex; flex-direction: column; gap: 24px; background: oklch(0.97 0.006 95); color: oklch(0.17 0 0); touch-action: pan-y">
+
+  <div style="display: flex; justify-content: flex-end; min-height: 44px; margin-bottom: -12px">
+    <a href="Progress.dc.html" style="display: {{ skipD }}; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: oklch(0.42 0 0); font-size: 17px; font-weight: 500; text-decoration: none; box-sizing: border-box">Skip</a>
+  </div>
+
+  <div style="flex: 1; min-height: 0; margin: 0 -24px; overflow: hidden"><div class="{{ trackClass }}" style="display: flex; align-items: flex-start; gap: 48px; padding: 0 24px; transform: translateX({{ tx }}px)">
+  <section style="flex: none; width: 342px; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <figure style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+        <div style="height: 300px; border-radius: 24px; background: oklch(0.24 0.01 160); display: flex; align-items: center; justify-content: center; overflow: hidden"><img src="/diagrams/bag-at-impact-right.svg" alt="A good impact position" style="display: block; height: 260px; width: 150px; object-fit: contain"></div>
+        <figcaption style="font-size: 17px; font-weight: 800; color: oklch(0.52 0.15 150)">✓ The pros</figcaption>
+      </figure>
+      <figure style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+        <div style="height: 300px; border-radius: 24px; background: oklch(0.24 0.01 160); box-shadow: inset 0 0 0 2px oklch(0.55 0.21 27); display: flex; align-items: center; justify-content: center; overflow: hidden"><img src="/diagrams/bag-at-impact-wrong.svg" alt="A common fault at impact" style="display: block; height: 260px; width: 150px; object-fit: contain"></div>
+        <figcaption style="font-size: 17px; font-weight: 800; color: oklch(0.55 0.21 27)">✕ Your one fault</figcaption>
+      </figure>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <h1 style="margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.02">Fix one thing at a time.</h1>
+      <p style="margin: 0; font-size: 17px; color: oklch(0.42 0 0)">Film a swing. We find what matters most.</p>
+    </div>
+  </section>
+
+  <section style="flex: none; width: 342px; display: flex; flex-direction: column; gap: 24px">
+    <h1 style="margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.02">How it works</h1>
+    <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+      <li style="display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 0 18px 0 14px; border-radius: 22px; background: #ffffff; box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.07)"><span style="flex: none; width: 56px; height: 56px; border-radius: 16px; background: oklch(0.93 0.006 95); display: grid; place-items: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"></rect><path d="M16 10.5l5-3v9l-5-3z"></path></svg></span><span style="display: flex; flex-direction: column; gap: 2px"><b style="font-size: 17px; font-weight: 800">Film</b><span style="font-size: 15px; color: oklch(0.42 0 0)">1 or 2 swings</span></span></li>
+      <li style="display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 0 18px 0 14px; border-radius: 22px; background: #ffffff; box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.07)"><span style="flex: none; width: 56px; height: 56px; border-radius: 16px; background: oklch(0.93 0.006 95); display: grid; place-items: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="4.5"></circle><circle cx="12" cy="12" r="1" fill="currentColor"></circle></svg></span><span style="display: flex; flex-direction: column; gap: 2px"><b style="font-size: 17px; font-weight: 800">Find</b><span style="font-size: 15px; color: oklch(0.42 0 0)">Your fault, judged against tour pros</span></span></li>
+      <li style="display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 0 18px 0 14px; border-radius: 22px; background: #ffffff; box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.07)"><span style="flex: none; width: 56px; height: 56px; border-radius: 16px; background: oklch(0.93 0.006 95); display: grid; place-items: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M9.5 13.5h5l-1.5 2.5V21h-2v-5z" stroke="#c9a16a" fill="#c9a16a"></path></svg></span><span style="display: flex; flex-direction: column; gap: 2px"><b style="font-size: 17px; font-weight: 800">Practice</b><span style="font-size: 15px; color: oklch(0.42 0 0)">Your bucket, coached ball by ball</span></span></li>
+    </ol>
+  </section>
+
+  <section style="flex: none; width: 342px; display: flex; flex-direction: column; gap: 24px">
+    <h1 style="margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.02">Film from behind</h1>
+    <div style="height: 260px; border-radius: 24px; background: oklch(0.24 0.01 160); display: flex; align-items: center; justify-content: center">
+      <svg width="320" height="230" viewBox="0 0 320 234" role="img" aria-label="Seen from above: the phone leans on your bag well behind your hands, aimed down the target line past the ball.">
+        <line x1="196" y1="24" x2="196" y2="226" stroke="#666" stroke-width="2" stroke-dasharray="6 7"></line>
+        <line x1="196" y1="24" x2="196" y2="4" stroke="#fff" stroke-width="2.5" stroke-linecap="round"></line>
+        <path d="M197 4 L216 10 L197 16 Z" fill="#F4C542"></path>
+        <text x="224" y="16" fill="#b3b3b3" font-size="14" font-weight="700" font-family="-apple-system,system-ui,sans-serif">Target</text>
+        <circle cx="196" cy="64" r="6" fill="#fff"></circle>
+        <text x="210" y="69" fill="#b3b3b3" font-size="14" font-weight="700" font-family="-apple-system,system-ui,sans-serif">Ball</text>
+        <circle cx="140" cy="64" r="11" fill="#fff"></circle>
+        <text x="96" y="69" fill="#b3b3b3" font-size="14" font-weight="700" font-family="-apple-system,system-ui,sans-serif">You</text>
+        <circle cx="170" cy="208" r="18" fill="#3a3329" stroke="#c9a16a" stroke-width="2.5"></circle>
+        <rect x="160" y="180" width="20" height="10" rx="3" fill="oklch(0.8 0.14 155)"></rect>
+        <path d="M170 180 L170 88" stroke="oklch(0.8 0.14 155)" stroke-width="2" stroke-dasharray="3 5"></path>
+        <path d="M163 96 L170 86 L177 96" fill="none" stroke="oklch(0.8 0.14 155)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+        <text x="206" y="204" fill="#fff" font-size="14" font-weight="800" font-family="-apple-system,system-ui,sans-serif">Phone on</text>
+        <text x="206" y="221" fill="#fff" font-size="14" font-weight="800" font-family="-apple-system,system-ui,sans-serif">your bag</text>
+      </svg>
+    </div>
+    <p style="margin: 0; font-size: 17px; color: oklch(0.42 0 0)">The camera tells you when you're in frame.</p>
+  </section>
+  </div></div>
+
+
+  <div role="tablist" aria-label="Pages" style="display: flex; justify-content: center; margin: -14px 0 -12px">
+    <sc-for list="{{ dots }}" as="d" hint-placeholder-count="3">
+      <button role="tab" aria-selected="{{ d.on }}" aria-label="{{ d.label }}" onClick="{{ d.go }}" style="height: 44px; border: 0; padding: 0 4px; background: transparent; display: grid; place-items: center">
+        <i style="width: {{ d.w }}px; height: 8px; border-radius: 4px; background: {{ d.c }}; transition: width .3s ease, background .3s ease"></i>
+      </button>
+    </sc-for>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <sc-if value="{{ notLast }}" hint-placeholder-val="{{ true }}"><button onClick="{{ next }}" style="width: 100%; height: 60px; border-radius: 999px; border: 0; background: oklch(0.17 0 0); color: oklch(0.97 0.006 95); font-size: 17px; font-weight: 800">Next</button></sc-if>
+    <sc-if value="{{ last }}" hint-placeholder-val="{{ false }}"><a href="RangeStart.dc.html" style="height: 60px; border-radius: 999px; background: oklch(0.17 0 0); color: oklch(0.97 0.006 95); font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none">Film my first swing</a></sc-if>
+    <a href="Progress.dc.html" style="display: {{ laterD }}; align-self: center; min-height: 44px; border: 0; background: transparent; color: oklch(0.42 0 0); font-size: 15px; font-weight: 500; text-decoration: none; box-sizing: border-box">Look around first</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { page: 0, dx: 0, dragging: false }; this.x = null; }
+  renderVals() {
+    const p = this.state.page;
+    const go = (n) => this.setState({ page: Math.max(0, Math.min(2, n)), dx: 0, dragging: false });
+    let dx = this.state.dx; if ((p === 0 && dx > 0) || (p === 2 && dx < 0)) dx = dx / 3;
+    const names = ['Fix one thing', 'How it works', 'Film from behind'];
+    return {
+      tx: -p * 390 + dx, trackClass: this.state.dragging ? 'pg-track pg-drag' : 'pg-track',
+      move: (e) => { if (this.x === null) return; const d = e.clientX - this.x; if (this.state.dragging || Math.abs(d) > 8) this.setState({ dx: d, dragging: true }); },
+      p0: p === 0, p1: p === 1, p2: p === 2, last: p === 2, notLast: p !== 2,
+      skipD: p === 2 ? 'none' : 'block', laterD: p === 2 ? 'block' : 'none',
+      cta: p === 2 ? 'Film my first swing' : 'Next',
+      dots: [0, 1, 2].map((i) => ({ on: i === p, label: names[i], w: i === p ? 24 : 8, c: i === p ? 'oklch(0.17 0 0)' : 'oklch(0.8 0 0)', go: () => go(i) })),
+      next: () => go(p === 2 ? 0 : p + 1),
+      down: (e) => { this.x = e.clientX; },
+      up: (e) => { if (this.x === null) return; const dx = e.clientX - this.x; this.x = null; if (dx < -50) go(p + 1); else if (dx > 50) go(p - 1); else go(p); }
+    };
+  }
+}
+</script>
+</body>
+</html>

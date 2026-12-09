@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Feel sheet</title>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #6ee7a8;outline-offset:3px}
+.feel-range{-webkit-appearance:none;appearance:none;width:100%;height:48px;margin:0;background:transparent;touch-action:none}
+.feel-range::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:linear-gradient(to right,transparent var(--pct),var(--track) var(--pct)),var(--grad)}
+.feel-range::-moz-range-track{height:16px;border-radius:8px;background:linear-gradient(to right,transparent var(--pct),var(--track) var(--pct)),var(--grad)}
+.feel-range::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-9px;border-radius:50%;background:var(--ink);border:5px solid var(--knob);box-sizing:border-box}
+.feel-range::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:var(--ink);border:5px solid var(--knob);box-sizing:border-box}
+@keyframes ms-up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes ms-down{from{transform:none}to{transform:translateY(100%)}}
+@keyframes ms-in{from{opacity:0}to{opacity:1}}
+@keyframes ms-out{from{opacity:1}to{opacity:0}}
+.ms-up{animation:ms-up .46s cubic-bezier(.2,.9,.25,1) backwards}
+.ms-down{animation:ms-down .26s cubic-bezier(.4,0,1,1) forwards}
+.ms-in{animation:ms-in .4s ease-out backwards}
+.ms-out{animation:ms-out .26s ease-in forwards}
+@media (prefers-reduced-motion: reduce){.ms-up,.ms-down,.ms-in,.ms-out{animation-duration:.01s}}
+a,button{transition:transform .14s ease, filter .14s ease}
+a:active,button:active{transform:scale(.97);filter:brightness(1.12)}
+.no-press:active{transform:none;filter:none}
+@media (prefers-reduced-motion: reduce){a,button{transition:none}a:active,button:active{transform:none}}
+b,strong,h1,h2,h3{font-weight:800}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: {{ground}}; --ink: {{ink}}; --track: {{track}}; --acc: {{acc}}">
+  <dc-import name="Do" light-screen="{{ light }}" on-done="{{ openSheet }}" hint-size="390px,844px"></dc-import>
+
+  <sc-if value="{{ open }}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; inset: 0">
+      <button class="{{ scrimClass }} no-press" onClick="{{ closeSheet }}" aria-label="Back to the drill" style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: {{scrim}}; backdrop-filter: blur({{ blurPx }}px); -webkit-backdrop-filter: blur({{ blurPx }}px); cursor: pointer"></button>
+
+      <div class="{{ sheetClass }}" style="position: absolute; inset: 0; pointer-events: none"><div role="dialog" aria-labelledby="feel-q" onPointerDown="{{ dragStart }}" onPointerMove="{{ dragMove }}" onPointerUp="{{ dragEnd }}" onPointerCancel="{{ dragEnd }}" onWheel="{{ wheel }}" style="position: absolute; left: 0; right: 0; bottom: 0; pointer-events: auto; transform: translateY({{ dragY }}px); box-sizing: border-box; padding: 10px 24px 34px; border-radius: 32px 32px 0 0; background: {{ground}}; color: {{ink}}; box-shadow: inset 0 1px 0 {{track}}; display: flex; flex-direction: column; gap: 18px; touch-action: none">
+
+        <div style="display: flex; justify-content: center; padding: 4px 0" aria-hidden="true">
+          <i style="width: 44px; height: 5px; border-radius: 3px; background: {{track}}"></i>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <button onClick="{{ closeSheet }}" style="display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 16px 0 10px; border-radius: 999px; border: 0; background: transparent; color: inherit; box-shadow: inset 0 0 0 2px {{track}}; font-size: 17px; font-weight: 800">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+            Back to drill
+          </button>
+          <span style="font-size: 15px; font-weight: 800; color: {{sub}}">10 holds done</span>
+        </div>
+
+        <label id="feel-q" for="feel-slider" style="font-size: 34px; font-weight: 800; letter-spacing: -0.02em">How did that feel?</label>
+
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: -10px">
+          <div style="position: relative; height: 48px" aria-hidden="true">
+            <span style="position: absolute; bottom: 0; left: {{ numLeft }}; transform: translateX(-50%) scale({{ numScale }}); transform-origin: 50% 100%; transition: transform .12s ease-out; font-size: 44px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: {{ink}}">{{ shownValue }}</span>
+          </div>
+          <input id="feel-slider" class="feel-range" style="--grad: {{ grad }}; --knob: {{ knob }}; --pct: {{ pct }}" type="range" min="1" max="10" step="0.01" value="{{ value }}" onInput="{{ slide }}" onChange="{{ settle }}" onPointerUp="{{ settle }}" aria-valuetext="{{ valueText }}">
+          <div style="display: flex; justify-content: space-between; padding: 0 10px; font-size: 17px; font-weight: 800; color: {{sub}}">
+            <span>1</span><span>10</span>
+          </div>
+        </div>
+
+        <a href="SwingCheckCamera.dc.html" style="height: 68px; border-radius: 999px; background: {{ink}}; color: {{ground}}; font-size: 24px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box">{{ nextLabel }}</a>
+        <span style="margin-top: -8px; text-align: center; font-size: 15px; color: {{sub}}">Next: Bag half swings, 20 balls</span>
+      </div></div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"lightScreen":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { open: true, closing: false, value: null, dragY: 0, sliding: false }; this.startY = null; this.wheelSum = 0; }
+  componentWillUnmount(){ cancelAnimationFrame(this.raf); clearTimeout(this.ct); }
+  settleTo(target){
+    cancelAnimationFrame(this.raf);
+    const from = this.state.value, t0 = performance.now(), dur = 160;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      this.setState({ value: from + (target - from) * e, sliding: k < 1 });
+      if (k < 1) this.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
+  }
+  close(){ if (this.state.closing) return; this.startY = null; this.wheelSum = 0; this.setState({ closing: true }); clearTimeout(this.ct); this.ct = setTimeout(() => this.setState({ open: false, closing: false, dragY: 0, value: null }), 260); }
+  renderVals() {
+    const light = this.props.lightScreen ?? false;
+    const v = this.state.value;
+    const frac = v === null ? 0.5 : (v - 1) / 9;
+    const shown = v === null ? null : Math.round(v);
+    const ink = light ? 'oklch(0.97 0.006 95)' : 'oklch(0.17 0 0)';
+    const fade = Math.max(0, 1 - this.state.dragY / 320);
+    return {
+      light, open: this.state.open, dragY: this.state.dragY,
+      sheetClass: this.state.closing ? 'ms-down' : 'ms-up', scrimClass: this.state.closing ? 'ms-out' : 'ms-in',
+      blurPx: (14 * fade).toFixed(1),
+      acc: light ? 'oklch(0.45 0.11 155)' : 'oklch(0.17 0 0)',
+      pct: v === null ? '0%' : ((17 + 308 * frac) / 342 * 100).toFixed(2) + '%',
+      numLeft: 'calc(17px + (100% - 34px) * ' + frac.toFixed(4) + ')',
+      grad: light
+        ? 'linear-gradient(to right, oklch(0.53 0.19 27) 0%, oklch(0.62 0.15 62) 38%, oklch(0.42 0.13 150) 72%)'
+        : 'linear-gradient(to right, oklch(0.55 0.21 27) 0%, oklch(0.6 0.15 62) 38%, oklch(0.45 0.14 150) 72%)',
+      knob: (() => {
+        if (v === null) return light ? '#cccccc' : 'oklch(0.88 0.006 95)';
+        const S = light ? [[0.53,0.19,27],[0.62,0.15,62],[0.42,0.13,150]] : [[0.72,0.17,28],[0.83,0.13,80],[0.64,0.16,150]];
+        const half = frac < 0.38, k = half ? frac / 0.38 : Math.min(1, (frac - 0.38) / 0.34), a = half ? S[0] : S[1], b = half ? S[1] : S[2];
+        const m = (i) => (a[i] + (b[i] - a[i]) * k).toFixed(3);
+        return 'oklch(' + m(0) + ' ' + m(1) + ' ' + m(2) + ')';
+      })(),
+      numScale: this.state.sliding ? 1.12 : 1,
+      ground: light ? 'oklch(0.17 0 0)' : 'oklch(0.97 0.006 95)',
+      ink,
+      sub: light ? '#4d4d4d' : 'oklch(0.42 0 0)',
+      track: light ? '#cccccc' : 'oklch(0.88 0.006 95)',
+      scrim: light ? 'rgba(255,255,255,' + (0.35 * fade).toFixed(2) + ')' : 'rgba(246,244,238,' + (0.6 * fade).toFixed(2) + ')',
+      value: v === null ? 5.5 : v,
+      shownValue: shown === null ? '–' : String(shown),
+      valueText: shown === null ? 'Not answered' : shown + ' out of 10',
+      nextLabel: v === null ? 'Skip, next block' : 'Next block',
+      slide: (e) => { cancelAnimationFrame(this.raf); this.setState({ value: Number(e.target.value), sliding: true }); },
+      settle: () => { if (this.state.value !== null) this.settleTo(Math.round(this.state.value)); },
+      openSheet: () => this.setState({ open: true, closing: false, dragY: 0 }),
+      closeSheet: () => this.close(),
+      dragStart: (e) => {
+        const t = e.target.tagName;
+        if (t === 'INPUT' || t === 'BUTTON' || t === 'LABEL') return;
+        this.startY = e.clientY;
+        if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId);
+      },
+      dragMove: (e) => {
+        if (this.startY === null) return;
+        this.setState({ dragY: Math.max(0, e.clientY - this.startY) });
+      },
+      dragEnd: () => {
+        if (this.startY === null) return;
+        if (this.state.dragY > 220) this.close();
+        else { this.startY = null; this.setState({ dragY: 0 }); }
+      },
+      wheel: (e) => {
+        if (e.deltaY < 0) {
+          this.wheelSum += -e.deltaY;
+          this.setState({ dragY: Math.min(320, this.wheelSum) });
+          clearTimeout(this.wheelTimer);
+          if (this.wheelSum > 220) this.close();
+          else this.wheelTimer = setTimeout(() => { this.wheelSum = 0; this.setState({ dragY: 0 }); }, 180);
+        }
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
