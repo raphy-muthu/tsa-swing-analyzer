@@ -63,8 +63,8 @@ More detail: [requirements](docs/requirements.md) and [design decisions](docs/de
 Needs a Mac (or any computer with Python 3.12 and Node 18+). The phone connects to it over Wi-Fi.
 
 ```bash
-git clone https://github.com/Troyjs123/swing-analyzer.git
-cd swing-analyzer
+git clone https://github.com/raphy-muthu/tsa-swing-analyzer.git
+cd tsa-swing-analyzer
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cd web && npm install && npm run build && cd ..

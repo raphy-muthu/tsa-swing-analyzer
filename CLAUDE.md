@@ -33,7 +33,7 @@ bash "Restart Swing Analyzer.command"     # stops whatever holds :5050/:5443, th
 - CLI analysis: put clips in sessions/<name>/clips/, then `python analyze.py sessions/<name> --no-clap`
   (`--fast` = range mode: impact by sound, pose only around it, ~30 s/swing).
 - Regenerate drill diagrams: `python -m swing.diagrams` (writes web/public/diagrams/*.svg), then build.
-- Repo: github.com/Troyjs123/swing-analyzer (private). Not in git (app.sh rebuilds/downloads them):
+- Repo: github.com/raphy-muthu/tsa-swing-analyzer (public TSA copy). Not in git (app.sh rebuilds/downloads them):
   web/dist, the *.task pose models, certs/. GolfDB video under data/ (clips, pose, previews, sheets)
   is also out of git; only needed to rebuild data/ranges.json, via prep_golfdb.py + extract_pose.py.
 
@@ -41,8 +41,8 @@ bash "Restart Swing Analyzer.command"     # stops whatever holds :5050/:5443, th
 golfdb/ is a git submodule pointing at the public upstream repo github.com/wmcnally/golfdb
 (GolfDB labels, golfDB.pkl). It is only needed for the reference pipeline, not to run the app.
 ```bash
-git clone --recurse-submodules https://github.com/Troyjs123/swing-analyzer.git
-cd swing-analyzer
+git clone --recurse-submodules https://github.com/raphy-muthu/tsa-swing-analyzer.git
+cd tsa-swing-analyzer
 git submodule update --init          # if you cloned without --recurse-submodules
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt        # requirements-dev.txt adds pytest + httpx
@@ -127,7 +127,7 @@ bash app.sh                          # downloads the pose models on first run
 3. Hosting so it works away from the Mac (cloud CPU server, or move pose to the phone).
 4. Coach review of the 33 drills, steps, cues and "what it costs" lines.
 5. Outdoor test of black-on-white vs white-on-black on the Do screen.
-6. TSA: the unused parts of Bryan's 3D commit (159a2a1) were removed Dec 6 (GVHMR/SAM 2 tools,
+6. TSA: the unused parts of the outside contributor's 3D commit (159a2a1) were removed Dec 6 (GVHMR/SAM 2 tools,
    Swing3D, the v2 compare app, swing3d data). web/src/rig.js (See3D's 3D stage and rig) started
    in that commit; it was pruned to what See3D uses. Decide how to credit it in the AI/resources form.
 7. Tests: `python -m pytest` (unit + API, ~2 s), tests/e2e.py (~15 min), eval_phases.py.
