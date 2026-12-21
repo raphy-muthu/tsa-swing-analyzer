@@ -1,0 +1,756 @@
+// The browser engine's "server": answers the same requests as the Python server (routes/*.py),
+// but runs in the page and keeps its data in a Store (local/store.js). With it, the website works
+// with no Mac running. api.js sends each call here or to the Python server.
+//
+// Each method matches one route and returns the same JSON shape. Video analysis comes in as the
+// `analyze` function (local/video.js in the browser, a stand-in in tests), so this file has no
+// browser-only code and node --test can run it.
+//
+// Not in the browser yet: the 3D view (swing/world.py), the swing-plane metrics (swing/club.py)
+// and style matching (swing/style.py). Their routes answer with a clear message instead.
+import { SWAP } from "../engine/data.js";
+import * as P from "../engine/practice.js";
+import { adapt, ballsIn, BUCKETS, build, chooseFocus, focusFor, summarize } from "../engine/range.js";
+import { METRICS, roundScore, score, urgencyRaw } from "../engine/scoring.js";
+
+/** Must match API_VERSION in routes/common.py and web/src/App.jsx. */
+export const API_VERSION = 16;
+const NO_3D = "3D needs the Mac version of Swing Analyzer for now.";
+
+/** An error with an HTTP-style status; api.js shows its message like the server's "detail". */
+export class HttpError extends Error {
+  constructor(status, message) {
+    super(message || `Request failed (${status})`);
+    this.status = status;
+  }
+}
+
+// ---------------------------------------------------------------- small helpers
+/** Sort order that puts range2 before range10 (common.natural). */
+export function naturalCompare(a, b) {
+  const parts = (s) => s.split(/(\d+)/).map((t) => (/^\d+$/.test(t) ? Number(t) : t.toLowerCase()));
+  const x = parts(a),
+    y = parts(b);
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (x[i] === y[i]) continue;
+    if (typeof x[i] === typeof y[i]) return x[i] < y[i] ? -1 : 1;
+    return typeof x[i] === "number" ? -1 : 1;
+  }
+  return x.length - y.length;
+}
+
+/** numpy.median: the middle value, or the mean of the two middle values. */
+export function median(xs) {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localMinute = (d) => `${localDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const clipBase = (name) =>
+  (name || "clip")
+    .replace(/\.[^.]+$/, "")
+    .replace(/[^A-Za-z0-9_-]+/g, "_")
+    .slice(0, 60) || "clip";
+
+/** The swing closest to the session median, in pro band widths (analyze.representative). */
+function representative(results, med, ranges) {
+  const dist = (r) =>
+    Object.keys(med)
+      .filter((k) => k in r.metrics)
+      .reduce(
+        (a, k) => a + Math.abs(r.metrics[k] - med[k]) / Math.max(ranges[k].p85 - ranges[k].p15, 1e-9),
+        0,
+      );
+  return results.reduce((best, r) => (dist(r) < dist(best) ? r : best));
+}
+
+/** Median of each measurement over the swings that have it (club metrics can be missing). */
+function medianMetrics(docs) {
+  const keys = [...new Set(docs.flatMap((r) => Object.keys(r.metrics)))].sort();
+  return Object.fromEntries(
+    keys.map((k) => [k, median(docs.filter((r) => k in r.metrics).map((r) => r.metrics[k]))]),
+  );
+}
+
+/**
+ * @param {object} opts
+ * @param {import("./store.js").Store} opts.store
+ * @param {(file: Blob & {name?: string}, o: {fast: boolean}) => Promise<object>} [opts.analyze]
+ *   reads one video: the fields of analyzePose() plus images {phase: Blob}, keypoints, crops
+ * @param {object} [opts.ranges] the pro ranges (data/ranges.json)
+ * @param {() => Date} [opts.clock] the time now (tests pass a fixed clock)
+ */
+export function createLocalServer({ store, analyze = null, ranges = P.RANGES, clock = () => new Date() }) {
+  const jobs = new Map(); // session -> {running, failed, error, done, total, promise}
+  const checkJobs = new Map(); // session -> {running, failed, error, promise}
+  const now = () => localMinute(clock());
+
+  const kv = async (key, fallback) => (await store.get("kv", key)) ?? fallback;
+  const loadState = () => kv("practice", {});
+  const saveState = (st) => store.put("kv", "practice", st);
+  const history = () => kv("history", []);
+
+  /** Re-score a saved session or swing with the current rules, and add the short coach copy. */
+  function rescore(doc) {
+    if (!doc || !doc.score) return doc;
+    const sc = score(Object.fromEntries(doc.score.metrics.map((m) => [m.key, m.value])), ranges);
+    for (const m of sc.metrics) {
+      const side = m.urgency > 3 ? P.sideOf(m) : 0;
+      Object.assign(m, { side, ...P.coach(m.key, side) });
+    }
+    doc.score = sc;
+    doc.headline = sc.fix_first ? P.headline(sc.fix_first) : null;
+    return doc;
+  }
+
+  async function latestSession() {
+    const hist = await history();
+    return hist.length ? rescore(await store.get("sessions", hist[hist.length - 1].session)) : null;
+  }
+
+  async function newSessionName() {
+    const base = `${localDate(clock())}_range`;
+    const taken = new Set([...(await store.keys("sessions")), ...(await store.keys("ranges"))]);
+    let n = base,
+      k = 2;
+    while (taken.has(n)) n = `${base}${k++}`;
+    return n;
+  }
+
+  async function saveImages(session, prefix, images) {
+    const names = {};
+    for (const [ph, blob] of Object.entries(images || {})) {
+      if (!blob) continue;
+      const fn = `${prefix}_${ph}.jpg`;
+      await store.put("images", `${session}/${fn}`, blob);
+      names[ph] = fn;
+    }
+    return names;
+  }
+
+  function validBucket(bucket) {
+    try {
+      ballsIn(bucket);
+    } catch {
+      throw new HttpError(400, "A bucket is small, medium, large or 10 to 200 balls");
+    }
+    return Object.hasOwn(BUCKETS, bucket) ? bucket : Number(bucket);
+  }
+
+  /** One video through the engine, with the "fast" fall-back rules of pipeline.analyze_clip. */
+  async function readClip(file) {
+    if (!analyze) throw new HttpError(501, "Video analysis isn't available here.");
+    try {
+      return await analyze(file, { fast: true });
+    } catch (e) {
+      return { error: e?.message?.startsWith("no golfer") ? e.message : "couldn't read this clip" };
+    }
+  }
+
+  // ------------------------------------------------------------ analysis of filmed swings (analyze.py)
+  async function analyzeSession(name, files, job) {
+    const results = [];
+    for (const [i, file] of files.entries()) {
+      const k = i + 1;
+      const base = clipBase(file.name || `swing${k}`);
+      const raw = await readClip(file);
+      const r = { ...raw, clip: file.name || base, swing_no: k, clip_base: base };
+      delete r.images;
+      if (!r.error) {
+        r.images = await saveImages(name, base, raw.images);
+        r.joints = Object.fromEntries(
+          Object.entries(P.JOINT).map(([m, j]) => [m, r.lefty ? swapSide(j) : j]),
+        );
+        await store.put("results", `${name}/${base}`, r);
+      }
+      results.push(r);
+      job.done = k;
+    }
+    const ok = results.filter((r) => !r.error);
+    if (!ok.length)
+      throw new Error("no swings analyzed: " + [...new Set(results.map((r) => r.error))].sort().join("; "));
+    const med = medianMetrics(ok);
+    const rep = representative(ok, med, ranges);
+    const sc = score(med, ranges);
+    const hist = (await history()).filter((h) => h.session !== name);
+    const before = hist.filter((h) => naturalCompare(h.session, name) < 0);
+    hist.push({
+      session: name,
+      analyzed: now(),
+      swings: ok.length,
+      overall: sc.overall,
+      phases: sc.phases,
+      urgency: Object.fromEntries(sc.metrics.map((m) => [m.key, m.urgency])),
+      median: med,
+      match: null,
+    });
+    hist.sort((a, b) => naturalCompare(a.session, b.session));
+    await store.put("kv", "history", hist);
+    await store.put("sessions", name, {
+      name,
+      analyzed: now(),
+      swing_count: ok.length,
+      score: sc,
+      notes: [
+        `Session median of ${ok.length} swings. Pictures from swing ${rep.swing_no}, the most typical one.`,
+      ],
+      match: null,
+      representative: rep.clip_base,
+      images: rep.images,
+      keypoints: rep.keypoints,
+      crops: rep.crops,
+      plane: rep.plane || {},
+      joints: rep.joints,
+      headline: sc.fix_first ? P.headline(sc.fix_first) : null,
+      previous: before.length
+        ? { session: before[before.length - 1].session, urgency: before[before.length - 1].urgency }
+        : null,
+      swings: results.map((r) => ({
+        swing_no: r.swing_no,
+        clip: r.clip_base,
+        error: r.error ?? null,
+        overall: r.score ? r.score.overall : null,
+        phases: r.score ? r.score.phases : null,
+        fix_first: r.score?.fix_first ? r.score.fix_first.label : null,
+        headline: r.score?.fix_first ? P.headline(r.score.fix_first) : null,
+        impact_source: r.impact_source ?? null,
+      })),
+      engine: "browser",
+    });
+  }
+
+  /** Runs a background job and records how it went, so the app can poll it. */
+  function startJob(map, name, total, work) {
+    const job = { running: true, failed: false, error: null, done: 0, total };
+    job.promise = Promise.resolve()
+      .then(() => work(job))
+      .then(
+        () => (job.running = false),
+        (e) => Object.assign(job, { running: false, failed: true, error: e?.message || String(e) }),
+      );
+    map.set(name, job);
+    return job;
+  }
+
+  function status(name, hasSession) {
+    const job = jobs.get(name);
+    if (!job) {
+      // The page was closed during the analysis: the work is gone, so say so instead of waiting forever.
+      return hasSession
+        ? { running: false, finished: true, failed: false, error: null, done: 0, total: 0 }
+        : {
+            running: false,
+            finished: false,
+            failed: true,
+            error: "The analysis stopped when the page closed. Film your swings again.",
+            done: 0,
+            total: 0,
+          };
+    }
+    return {
+      running: job.running,
+      finished: !job.running && !job.failed && hasSession,
+      failed: job.failed,
+      error: job.error,
+      done: job.done,
+      total: job.total,
+    };
+  }
+
+  // ------------------------------------------------------------ range sessions (routes/range.py)
+  async function rangeState(name) {
+    const st = await store.get("ranges", name);
+    if (st === undefined) throw new HttpError(404, "Range session not found");
+    return st;
+  }
+
+  /** Build the plan once the swings are analyzed (focus from the median + each swing). */
+  async function rangePlan(name) {
+    const st = await rangeState(name);
+    if (st.plan != null) return st;
+    const sess = rescore(await store.get("sessions", name));
+    if (!sess) return st;
+    const swings = [];
+    for (const w of sess.swings.filter((w) => !w.error))
+      swings.push(rescore(await store.get("results", `${name}/${w.clip}`)));
+    const [focus, reason, warning] = st.chosen
+      ? focusFor(sess.score, st.chosen.family, st.chosen.metric ?? null)
+      : chooseFocus(
+          sess.score,
+          swings.filter(Boolean).map((w) => w.score),
+        );
+    const rung = focus ? ((await loadState()).range_ladders || {})[focus.family] : null;
+    const plan = build(focus, st.bucket, rung ?? null);
+    if (focus) {
+      const fm = sess.score.metrics.find((m) => m.key === focus.metric);
+      const fam = P.FAMILIES[focus.family];
+      Object.assign(plan.focus, {
+        headline: fm ? P.headline(fm) : null,
+        hint: P.directionHint(focus.metric, focus.side),
+        why: fam.why,
+        family_label: fam.label,
+        tpi: fam.tpi,
+        warning,
+        cost: P.cost(focus.metric, focus.side),
+        pro_line: P.proLine(focus.metric),
+        short: focus.label,
+        ...shortCopy(focus),
+        hold: P.ladder(focus.family, focus.metric, focus.side)[1][0], // the step-back drill
+      });
+    }
+    plan.reason = reason;
+    Object.assign(st, {
+      plan,
+      progress: plan.blocks.map(() => ({ hits: 0, misses: 0, done: false })),
+      swing_count: swings.length,
+      overall: sess.score.overall,
+    });
+    await store.put("ranges", name, st);
+    return st;
+  }
+
+  function shortCopy(f) {
+    const c = P.coach(f.metric, f.side);
+    return { coach: c.short, goal_short: c.goal, causes: c.causes, check_lines: P.checkLines(f.metric) };
+  }
+
+  /** Copy analyzed swings into a new range session and score their median (range.reuse_swings). */
+  async function reuseSwings(picks, bucket, extra = {}) {
+    const docs = [];
+    for (const pk of picks) {
+      const r = await store.get("results", `${pk.session}/${pk.clip}`);
+      if (!r) throw new HttpError(404, `Swing not found: ${pk.session} / ${pk.clip}`);
+      docs.push([pk, r]);
+    }
+    const name = await newSessionName();
+    const swings = [];
+    const copies = [];
+    for (const [i, [pk, r0]] of docs.entries()) {
+      const clip = `${pk.session}__${pk.clip}`;
+      const r = { ...r0, swing_no: i + 1, clip_base: clip, reused_from: pk, images: {} };
+      for (const [ph, fn] of Object.entries(r0.images || {})) {
+        const blob = await store.get("images", `${pk.session}/${fn}`);
+        if (blob) {
+          r.images[ph] = `${clip}_${ph}.jpg`;
+          await store.put("images", `${name}/${r.images[ph]}`, blob);
+        }
+      }
+      await store.put("results", `${name}/${clip}`, r);
+      swings.push({ swing_no: i + 1, clip, overall: r.score.overall });
+      copies.push(r);
+    }
+    const sc = score(medianMetrics(docs.map(([, r]) => r)), ranges);
+    const rep = copies[0];
+    await store.put("sessions", name, {
+      name,
+      analyzed: now(),
+      swing_count: docs.length,
+      score: sc,
+      swings,
+      images: rep.images,
+      keypoints: rep.keypoints,
+      joints: rep.joints,
+      crops: rep.crops,
+      plane: rep.plane,
+      reused: true,
+      match: null,
+    });
+    await store.put("ranges", name, { bucket, created: now(), plan: null, reused: picks, ...extra });
+    return { name };
+  }
+
+  /** The check swing's result, applied to the plan the first time it is read. */
+  async function applyCheck(name, st) {
+    const res = st.check_result;
+    const nBefore = st.plan.blocks.length;
+    st.check = { ...adapt(st.plan, res.urgency), value: res.value, at: now(), visual: res.visual ?? null };
+    const nb = st.plan.blocks.length; // "Not yet" can change the number of blocks
+    if (nb !== nBefore) {
+      const kept = st.progress.slice(0, nb);
+      st.progress = [
+        ...kept,
+        ...Array.from({ length: nb - kept.length }, () => ({ hits: 0, misses: 0, done: false })),
+      ];
+    }
+    st.check_applied = true;
+    await store.put("ranges", name, st);
+  }
+
+  async function practiceFamilies() {
+    const latest = await latestSession();
+    const by = Object.fromEntries((latest?.score.metrics || []).map((m) => [m.key, m]));
+    const rungsJson = (lad) =>
+      Object.keys(lad)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .map((r) => ({ rung: r, name: P.RUNGS[r], drills: lad[r].map(P.withMedia) }));
+    const families = Object.entries(P.FAMILIES).map(([key, f]) => {
+      const ms = f.metrics.map((mk) => {
+        const m = by[mk];
+        const side = m && m.urgency > 3 ? P.sideOf(m) : 0;
+        return {
+          key: mk,
+          label: METRICS[mk][0],
+          urgency: m ? m.urgency : null,
+          side,
+          ...P.coach(mk, side),
+          rank_urgency: m ? (m.rank_urgency ?? null) : null,
+          issue: m ? m.issue : null,
+          hint: side ? P.directionHint(mk, side) : null,
+          style_note: m ? (m.style_note ?? null) : null,
+          rungs: P.hasVariant(mk, side) ? rungsJson(P.ladder(key, mk, side)) : null,
+        };
+      });
+      const worst = Math.max(0, ...ms.map((x) => x.rank_urgency || 0));
+      const top =
+        worst > 3 ? ms.reduce((a, x) => ((x.rank_urgency || 0) > (a.rank_urgency || 0) ? x : a)) : null;
+      const others = new Map(); // directions that share the same drills show once
+      for (const [mk, side, v] of P.variants()) {
+        if (!f.metrics.includes(mk) || (top && top.key === mk && top.side === side)) continue;
+        const sig = JSON.stringify(Object.entries(v).map(([r, ds]) => [r, ds.map((d) => d.id)]));
+        if (!others.has(sig)) others.set(sig, { for: [], rungs: rungsJson(v) });
+        others.get(sig).for.push({ metric: mk, side, title: P.headlineFor(mk, side) ?? METRICS[mk][0] });
+      }
+      return {
+        key,
+        label: f.label,
+        tpi: f.tpi,
+        why: f.why,
+        metrics: ms,
+        worst: worst || null,
+        start_rung: worst > 3 ? P.startRung(worst) : null,
+        rungs: rungsJson(top ? P.ladder(key, top.key, top.side) : P.familyLadder(key)),
+        others: [...others.values()],
+      };
+    });
+    return { families, session: latest ? latest.name : null };
+  }
+
+  return {
+    store,
+    /** Waits for every running job (tests and the "Reading your swings" screen use this). */
+    idle: () => Promise.all([...jobs.values(), ...checkJobs.values()].map((j) => j.promise)),
+
+    // ---------------------------------------------------------- Progress, history, sessions
+    async overview() {
+      const hist = await history();
+      for (const h of hist) {
+        if (!h.median) continue;
+        const sc = score(h.median, ranges);
+        Object.assign(h, {
+          overall: sc.overall,
+          phases: sc.phases,
+          urgency: Object.fromEntries(sc.metrics.map((m) => [m.key, m.urgency])),
+        });
+      }
+      const latest = hist.length ? rescore(await store.get("sessions", hist[hist.length - 1].session)) : null;
+      if (latest) latest.has_3d = false;
+      return {
+        api_version: API_VERSION,
+        history: hist,
+        metrics: Object.entries(METRICS).map(([key, v]) => ({ key, label: v[0], phase: v[1], unit: v[2] })),
+        running: [...jobs.entries()].filter(([, j]) => j.running).map(([n]) => n),
+        latest,
+      };
+    },
+
+    async history() {
+      const hist = Object.fromEntries((await history()).map((h) => [h.session, h]));
+      const rangeNames = new Set(await store.keys("ranges"));
+      const names = new Set([...(await store.keys("sessions")), ...rangeNames]);
+      const out = [];
+      for (const n of names) {
+        if (rangeNames.has(n)) {
+          const rg = await store.get("ranges", n);
+          if (!rg.plan) continue;
+          const chk = rg.check;
+          out.push({
+            session: n,
+            kind: "range",
+            date: n.slice(0, 10),
+            overall: rg.overall ?? null,
+            swings: rg.swing_count ?? null,
+            finished: !!rg.finished,
+            check: chk ? { start: chk.start_urgency, now: chk.urgency, passed: chk.passed } : null,
+          });
+        } else if (hist[n]) {
+          const s = (await store.get("sessions", n)) || {};
+          const sc = hist[n].median ? score(hist[n].median, ranges) : null;
+          const count = s.swing_count || hist[n].swings;
+          out.push({
+            session: n,
+            kind: (count || 1) > 2 ? "full" : "analysis",
+            date: n.slice(0, 10),
+            overall: sc ? sc.overall : hist[n].overall,
+            swings: count,
+          });
+        }
+      }
+      out.sort((a, b) => naturalCompare(b.session, a.session));
+      return { sessions: out };
+    },
+
+    async session(name) {
+      const s = rescore(await store.get("sessions", name));
+      if (!s) throw new HttpError(404, "Session not analyzed yet");
+      return { ...s, ranges, has_3d: false };
+    },
+
+    async swing(name, clip) {
+      const r = rescore(await store.get("results", `${name}/${clip}`));
+      if (!r) throw new HttpError(404, "Swing not found");
+      return { ...r, ranges };
+    },
+
+    async swings() {
+      const out = [];
+      for (const key of await store.keys("results")) {
+        const r = rescore(await store.get("results", key));
+        if (!r?.score || r.reused_from) continue; // don't list copies made by earlier reuse
+        const i = key.indexOf("/");
+        const ff = r.score.fix_first;
+        out.push({
+          session: key.slice(0, i),
+          clip: key.slice(i + 1),
+          swing_no: r.swing_no ?? null,
+          overall: r.score.overall,
+          fix_first: ff ? ff.label : null,
+          image: (r.images || {}).setup ?? null,
+          reused: false,
+        });
+      }
+      out.sort((a, b) => naturalCompare(b.session, a.session) || naturalCompare(b.clip, a.clip));
+      return { swings: out };
+    },
+
+    imageBlob: (name, file) => store.get("images", `${name}/${file}`),
+    imageKeys: async (name) =>
+      (await store.keys("images"))
+        .filter((k) => k.startsWith(name + "/"))
+        .map((k) => k.slice(name.length + 1)),
+    ranges: async () => ranges,
+    proPose: async () => P.PRO_POSE,
+    pro3d: async () => {
+      throw new HttpError(404, NO_3D);
+    },
+    swing3d: async () => {
+      throw new HttpError(404, NO_3D);
+    },
+
+    // ---------------------------------------------------------- range sessions
+    async rangeCurrent() {
+      const names = (await store.keys("ranges")).filter((n) => n.includes("_range")).sort(naturalCompare);
+      const last = names[names.length - 1];
+      return { current: last ?? null, finished: !!last && !!(await store.get("ranges", last)).finished };
+    },
+
+    /** POST /api/range: start a range session from 1-2 filmed swings (analysis runs in the background). */
+    async rangeCreate(files, bucket = "medium") {
+      bucket = validBucket(bucket);
+      const clips = [...files].slice(0, 2);
+      if (!clips.length) throw new HttpError(400, "Film 1 or 2 swings");
+      const name = await newSessionName();
+      await store.put("ranges", name, { bucket, created: now(), plan: null });
+      startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job));
+      return { name };
+    },
+
+    async rangeFromSwings(item) {
+      const picks = (item?.swings || []).slice(0, 2);
+      const bucket = validBucket(item?.bucket ?? "medium");
+      if (!picks.length) throw new HttpError(400, "Pick 1 or 2 swings");
+      return reuseSwings(picks, bucket);
+    },
+
+    async rangePractice(item) {
+      const family = item?.family;
+      if (!Object.hasOwn(P.FAMILIES, family || "")) throw new HttpError(400, "Unknown fault");
+      const bucket = validBucket(item.bucket ?? "medium");
+      const latest = await latestSession();
+      if (!latest)
+        throw new HttpError(400, "Analyze a swing first, so the app has something to measure against.");
+      const picks = latest.swings
+        .filter((w) => !w.error)
+        .map((w) => ({ session: latest.name, clip: w.clip }));
+      if (!picks.length) throw new HttpError(400, "Your latest session has no usable swings.");
+      return reuseSwings(picks, bucket, { chosen: { family, metric: item.metric ?? null } });
+    },
+
+    async range(name) {
+      let st = await rangePlan(name);
+      if (st.plan == null) {
+        return { name, analyzing: true, ...status(name, !!(await store.get("sessions", name))) };
+      }
+      st = structuredClone(st);
+      for (const b of st.plan.blocks) {
+        b.steps = b.steps.map((d) => (d.id ? P.withMedia(d) : d));
+        if (b.kind === "check") b.title = "Swing check";
+      }
+      if (st.plan.focus?.hold) st.plan.focus.hold = P.withMedia(st.plan.focus.hold);
+      delete st.check_result;
+      delete st.check_applied;
+      return {
+        name,
+        analyzing: false,
+        ...st,
+        summary: summarize(st.plan, st.progress, st.check ?? null),
+        seen_drills: (await loadState()).seen_drills || [],
+      };
+    },
+
+    async rangeProgress(name, item) {
+      const st = await rangePlan(name);
+      const i = Number.parseInt(item?.block ?? -1, 10);
+      if (!st.plan || !(i >= 0 && i < st.progress.length)) throw new HttpError(400, "Unknown block");
+      if (item.start && !st.started) st.started = now(); // first block opened: the real start time
+      for (const k of ["hits", "misses"])
+        if (k in item) st.progress[i][k] = Math.max(0, Math.trunc(Number(item[k])));
+      if ("done" in item) st.progress[i].done = !!item.done;
+      if ("feel" in item) {
+        let f = item.feel;
+        if (typeof f === "number" && f >= 1 && f <= 10) f = Math.round(f);
+        else if (![null, "Rarely", "About half", "Mostly"].includes(f))
+          throw new HttpError(400, "feel must be 1 to 10");
+        st.progress[i].feel = f;
+      }
+      await store.put("ranges", name, st);
+      const { check_result: _r, check_applied: _a, ...out } = st;
+      return { ...out, summary: summarize(st.plan, st.progress, st.check ?? null) };
+    },
+
+    /** POST /api/range/{name}/check: score the focus measurement on one check swing (checkin.py). */
+    async rangeCheck(name, file) {
+      const st = await rangePlan(name);
+      const focus = st.plan?.focus;
+      if (!focus) throw new HttpError(400, "This session has no focus to check");
+      st.check_result = null;
+      st.check_applied = false;
+      await store.put("ranges", name, st);
+      startJob(checkJobs, name, 1, async () => {
+        const r = await readClip(file);
+        if (r.error) throw new Error(r.error);
+        if (!(focus.metric in r.metrics)) throw new Error("couldn't see the club clearly");
+        const value = r.metrics[focus.metric];
+        const visual = {
+          images: await saveImages(name, "check", r.images),
+          keypoints: r.keypoints || {},
+          crops: r.crops || {},
+        };
+        const fresh = await rangeState(name);
+        fresh.check_result = {
+          metric: focus.metric,
+          value: Math.round(value * 1000) / 1000,
+          urgency: roundScore(urgencyRaw(value, ranges[focus.metric])[0]),
+          clips: [{ clip: file.name || "check", value, impact_source: r.impact_source }],
+          visual,
+        };
+        fresh.check_applied = false;
+        await store.put("ranges", name, fresh);
+      });
+      return { started: true };
+    },
+
+    async rangeCheckStatus(name) {
+      const st = await rangePlan(name);
+      const job = checkJobs.get(name);
+      if (!st.check_result) {
+        return {
+          running: !!job?.running,
+          failed: !!job?.failed || (!job && st.check_applied === false),
+          error: job?.error ?? null,
+        };
+      }
+      if (!st.check_applied) await applyCheck(name, st);
+      const metric = st.check_result.metric;
+      return {
+        running: false,
+        finished: true,
+        check: st.check,
+        plan: st.plan,
+        ranges: ranges[metric],
+        label: METRICS[metric][0],
+      };
+    },
+
+    async rangeFinish(name) {
+      const st = await rangePlan(name);
+      const plan = st.plan || {};
+      const focus = plan.focus;
+      if (focus && !st.finished) {
+        const pst = await loadState();
+        const lad = (pst.range_ladders ||= {});
+        const start = plan.start_rung ?? P.startRung(focus.urgency);
+        lad[focus.family] = st.check?.passed ? Math.min(4, start + 1) : start;
+        await saveState(pst);
+      }
+      st.finished = now();
+      await store.put("ranges", name, st);
+      const { check_result: _r, check_applied: _a, ...out } = st;
+      return { ...out, summary: summarize(plan, st.progress || [], st.check ?? null) };
+    },
+
+    // ---------------------------------------------------------- drill library (routes/drills.py)
+    async drills() {
+      const { families, session } = await practiceFamilies();
+      return { families, session, has_3d: false, seen: (await loadState()).seen_drills || [] };
+    },
+
+    async drill(id) {
+      const all = P.allDrills();
+      if (!all[id]) throw new HttpError(404, "Unknown drill");
+      const used = [];
+      for (const fam of P.LADDER_FAMILIES) {
+        for (const [r, ds] of Object.entries(P.familyLadder(fam))) {
+          if (ds.some((x) => x.id === id))
+            used.push({
+              family: fam,
+              family_label: P.FAMILIES[fam].label,
+              rung: Number(r),
+              level: P.RUNGS[r],
+              direction: null,
+            });
+        }
+      }
+      for (const [mk, side, v] of P.variants()) {
+        for (const [r, ds] of Object.entries(v)) {
+          if (ds.some((x) => x.id === id))
+            used.push({
+              family: P.FAMILY_OF[mk],
+              family_label: P.FAMILIES[P.FAMILY_OF[mk]].label,
+              rung: Number(r),
+              level: P.RUNGS[r],
+              direction: P.headlineFor(mk, side),
+            });
+        }
+      }
+      return {
+        ...P.withMedia(all[id]),
+        used_in: used,
+        seen: ((await loadState()).seen_drills || []).includes(id),
+      };
+    },
+
+    async drillSeen(id) {
+      if (!P.allDrills()[id]) throw new HttpError(404, "Unknown drill");
+      const st = await loadState();
+      const seen = (st.seen_drills ||= []);
+      if (!seen.includes(id)) {
+        seen.push(id);
+        await saveState(st);
+      }
+      return { seen };
+    },
+  };
+}
+
+// A left-hander's swing is mirrored, so its joint numbers swap sides (analyze.py "joints").
+const SWAP_OF = new Map(
+  SWAP.flatMap(([a, b]) => [
+    [a, b],
+    [b, a],
+  ]),
+);
+const swapSide = (j) => SWAP_OF.get(j) ?? j;

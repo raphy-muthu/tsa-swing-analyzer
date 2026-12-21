@@ -37,7 +37,7 @@ const markFirstRun = () => {
 export const PHASE_NAMES = { setup: "Setup", top: "Top", impact: "Impact" };
 
 export default function Progress() {
-  const ov = useLoad(() => Promise.all([api.overview(), fetch("/api/history").then((r) => r.json())]), []);
+  const ov = useLoad(() => Promise.all([api.overview(), api.history()]), []);
   const [data, hist] = ov.data || [];
   const empty = data && !data.history.length && !hist?.sessions?.length;
   useEffect(() => {

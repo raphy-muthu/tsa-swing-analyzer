@@ -25,6 +25,7 @@ def client():
 
 
 def test_fresh_install_has_no_sessions(client):
+    """A new install shows empty history, no latest swing and no range session."""
     r = client.get("/api/overview").json()
     assert r["history"] == [] and r["latest"] is None
     assert len(r["metrics"]) == 15
@@ -33,6 +34,7 @@ def test_fresh_install_has_no_sessions(client):
 
 
 def test_api_version_matches_the_app():
+    """The server's API_VERSION is the same number the web app expects."""
     src = open(os.path.join(ROOT, "web", "src", "App.jsx")).read()
     from routes.common import API_VERSION
 
@@ -40,6 +42,7 @@ def test_api_version_matches_the_app():
 
 
 def test_drill_library_lists_every_family(client):
+    """The drill library returns all 7 fault families, each with 4 rungs."""
     fams = client.get("/api/drills").json()["families"]
     assert {f["key"] for f in fams} == {
         "address",
@@ -54,6 +57,7 @@ def test_drill_library_lists_every_family(client):
 
 
 def test_a_drill_is_marked_seen_once(client):
+    """Marking a drill seen twice stores it once and the drill page reports it as seen."""
     did = client.get("/api/drills").json()["families"][0]["rungs"][0]["drills"][0]["id"]
     assert client.get(f"/api/drills/{did}").json()["seen"] is False
     client.post(f"/api/drills/{did}/seen")
@@ -63,16 +67,19 @@ def test_a_drill_is_marked_seen_once(client):
 
 
 def test_unknown_drill_is_404(client):
+    """A drill id that does not exist gives 404 for both reading and marking seen."""
     assert client.get("/api/drills/not-a-drill").status_code == 404
     assert client.post("/api/drills/not-a-drill/seen").status_code == 404
 
 
 def test_practice_this_needs_a_swing_first(client):
+    """ "Practice this" with no analyzed swing is refused with a clear message."""
     r = client.post("/api/range/practice", json={"family": "head", "bucket": "small"})
     assert r.status_code == 400 and "Analyze a swing first" in r.json()["detail"]
 
 
 def test_bad_input_is_refused(client):
+    """An unknown family, no swings, or a 5000-ball bucket each give 400."""
     assert client.post("/api/range/practice", json={"family": "nope"}).status_code == 400
     assert client.post("/api/range/from-swings", json={"swings": [], "bucket": "medium"}).status_code == 400
     assert (
@@ -84,6 +91,7 @@ def test_bad_input_is_refused(client):
 
 
 def test_files_outside_the_sessions_folder_cant_be_read(client):
+    """Path tricks like ../ never serve server source files or files outside sessions/."""
     for p in ("/api/sessions/..%2F..%2Fetc/images/passwd", "/api/sessions/x/images/..%2F..%2F..%2Fserver.py"):
         assert client.get(p).status_code == 404, p
     # /media/../server.py normalises to /server.py: the app's index.html answers, never the file
@@ -93,5 +101,6 @@ def test_files_outside_the_sessions_folder_cant_be_read(client):
 
 
 def test_removed_endpoints_are_gone(client):
+    """Old endpoints that were taken out return 404."""
     assert client.get("/api/practice").status_code == 404
     assert client.get("/api/checkins/1").status_code == 404

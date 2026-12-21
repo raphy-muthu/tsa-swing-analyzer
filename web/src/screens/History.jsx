@@ -12,12 +12,13 @@ import {
   shortDate,
   useLoad,
 } from "../kit.jsx";
+import { api } from "../api.js";
 import { Icon } from "../icons.jsx";
 
 const KIND = { range: "Range session", analysis: "Swing analysis", full: "Full analysis" };
 
 export default function History() {
-  const h = useLoad(() => fetch("/api/history").then((r) => r.json()), []);
+  const h = useLoad(() => api.history(), []);
   const head = (
     <div className="d-head" style={{ padding: "0 4px" }}>
       <Back href="#/" label="Progress" />

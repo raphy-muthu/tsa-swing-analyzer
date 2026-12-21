@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { api as engine } from "../api.js";
 import { Icon } from "../icons.jsx";
 
 // Swing check camera: the whole frame (contain), dark on purpose. The phone watches for you to be in
@@ -208,14 +209,14 @@ export default function SwingCam({
         setSt("framing");
         const [{ FilesetResolver, PoseLandmarker }, models] = await Promise.all([
           import("@mediapipe/tasks-vision"),
-          fetch("/api/models").then((r) => r.json()),
+          engine.models(),
         ]);
         if (stop || !models.models.length) return;
         const files = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
         const pick = models.models.find((m) => m.includes("lite")) || models.models[0];
         const make = (delegate) =>
           PoseLandmarker.createFromOptions(files, {
-            baseOptions: { modelAssetPath: `/models/${pick}`, delegate },
+            baseOptions: { modelAssetPath: engine.modelUrl(pick), delegate },
             runningMode: "VIDEO",
             numPoses: 1,
           });

@@ -39,15 +39,18 @@ def fake_swing():
 
 
 def test_torso_length_is_shoulder_to_hip():
+    """Torso length is the shoulder-to-hip distance of the fake swing."""
     assert torso_len(fake_swing()) == TORSO
 
 
 def test_hand_height_is_in_torso_lengths_above_the_hips():
+    """Hand height is measured in torso lengths above the hips."""
     h = hand_signals(fake_swing())["height"]
     assert abs(h[20] - hand_height(20)) < 1e-6  # flat stretch: smoothing changes nothing
 
 
 def test_phases_land_on_the_right_frames():
+    """Address, takeaway, top and impact are found within a few frames of the truth."""
     ev = detect_phases(fake_swing(), impact_offset=0)
     assert abs(ev["impact"] - IMPACT) <= 1
     assert abs(ev["top"] - TOP) <= 2
@@ -57,11 +60,13 @@ def test_phases_land_on_the_right_frames():
 
 
 def test_order_is_always_address_takeaway_top_impact():
+    """The four phases always come in swing order."""
     ev = detect_phases(fake_swing(), impact_offset=0)
     assert ev["address"] <= ev["takeaway"] < ev["top"] < ev["impact"]
 
 
 def test_golfdb_offset_moves_only_impact():
+    """The GolfDB impact offset shifts impact only, not the other phases."""
     a = detect_phases(fake_swing(), impact_offset=0)
     b = detect_phases(fake_swing(), impact_offset=3)
     assert b["impact"] == a["impact"] + 3
@@ -69,6 +74,7 @@ def test_golfdb_offset_moves_only_impact():
 
 
 def test_a_waggle_dip_before_the_swing_is_not_impact():
+    """A hand dip during the waggle at setup is not taken as impact."""
     px = fake_swing()
     px[15:20, [15, 16], 1] += 0.5 * TORSO  # hands dip at setup (waggle)
     assert abs(detect_phases(px, impact_offset=0)["impact"] - IMPACT) <= 1

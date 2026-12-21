@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { api } from "../api.js";
 import { ScoreMark, tier } from "../ui.jsx";
 import { handsMoved, isLefty, measure, movement, toPixels, urgency } from "../livemetrics.js";
 
@@ -63,11 +64,9 @@ export default function LiveCheck({ metric, onClose }) {
       try {
         const [{ FilesetResolver, PoseLandmarker }, ranges, models, labels] = await Promise.all([
           import("@mediapipe/tasks-vision"),
-          fetch("/api/ranges").then((r) => r.json()),
-          fetch("/api/models").then((r) => r.json()),
-          fetch("/api/overview")
-            .then((r) => r.json())
-            .then((o) => Object.fromEntries(o.metrics.map((m) => [m.key, m.label]))),
+          api.ranges(),
+          api.models(),
+          api.overview().then((o) => Object.fromEntries(o.metrics.map((m) => [m.key, m.label]))),
         ]);
         if (stop) return;
         setLabel(labels[metric] || metric);
@@ -96,7 +95,7 @@ export default function LiveCheck({ metric, onClose }) {
         // can't be thrown off by fast motion or a slow frame rate between positions.
         const make = (delegate, runningMode) =>
           PoseLandmarker.createFromOptions(files, {
-            baseOptions: { modelAssetPath: `/models/${models.models[0]}`, delegate },
+            baseOptions: { modelAssetPath: api.modelUrl(models.models[0]), delegate },
             runningMode,
             numPoses: 1,
           });
