@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, ICONS } from "./icons.jsx";
+import { Mascot } from "./Mascot.jsx";
 
 // Shared pieces of the Daylight screens (docs/design/prototype).
 // Icons live in icons.jsx; ICONS is re-exported here so existing imports keep working.
@@ -222,9 +223,7 @@ export function useLoad(fn, deps) {
 export function Offline({ onRetry }) {
   return (
     <section className="d-card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: 24 }}>
-      <span aria-hidden="true" className="d-ico" style={{ width: 56, height: 56, borderRadius: 16 }}>
-        <Icon name="noScreen" style={{ width: 28, height: 28 }} />
-      </span>
+      <Mascot pose="oops" size={84} style={{ alignSelf: "flex-start" }} />
       <h2 className="d-h24">Can't reach your computer</h2>
       <p className="d-body">Check it's on and Swing Analyzer is running.</p>
       <button className="d-btn h52" style={{ fontWeight: 800 }} onClick={onRetry}>
@@ -238,6 +237,7 @@ export function ErrorCard({ error, onRetry }) {
   if (error?.offline) return <Offline onRetry={onRetry} />;
   return (
     <section className="d-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <Mascot pose="think" size={84} style={{ alignSelf: "flex-start" }} />
       <h2 className="d-h24">Something went wrong</h2>
       <p className="d-body">{String(error?.message || error)}</p>
       {onRetry && (

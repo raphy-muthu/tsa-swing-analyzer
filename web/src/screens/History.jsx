@@ -13,6 +13,7 @@ import {
   useLoad,
 } from "../kit.jsx";
 import { Icon } from "../icons.jsx";
+import { Mascot } from "../Mascot.jsx";
 
 const KIND = { range: "Range session", analysis: "Swing analysis", full: "Full analysis" };
 
@@ -51,9 +52,10 @@ export default function History() {
     <Screen className="narrow top56" style={{ gap: 26 }}>
       {head}
       {!groups.length && (
-        <section className="d-card d-section g14" style={{ alignItems: "flex-start" }}>
+        <section className="d-card d-section g14" style={{ alignItems: "center", textAlign: "center" }}>
+          <Mascot pose="sleep" size={100} />
           <h2 className="d-h24">No sessions yet</h2>
-          <a className="d-btn h52" href="#/range">
+          <a className="d-btn h52" style={{ alignSelf: "stretch" }} href="#/range">
             Film my first swing
           </a>
         </section>

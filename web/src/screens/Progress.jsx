@@ -1,48 +1,17 @@
 // Progress tab (home): what to fix first, the three swing positions with their scores, and the
-// way into Swing history. Sends a brand-new user to the First run pages (also in this file).
-import { useEffect } from "react";
+// way into Swing history. The first-visit tutorial is Tour.jsx; "Replay tour" at the bottom reopens it.
 import { api } from "../api.js";
-import {
-  Badge,
-  Chev,
-  Dots,
-  ErrorCard,
-  ICONS,
-  PagerTrack,
-  Screen,
-  SkeletonList,
-  Tags,
-  plural,
-  shortDate,
-  useLoad,
-  usePager,
-} from "../kit.jsx";
+import { Badge, Chev, ErrorCard, Screen, SkeletonList, Tags, plural, shortDate, useLoad } from "../kit.jsx";
 import { Icon } from "../icons.jsx";
+import { Mascot } from "../Mascot.jsx";
+import * as tour from "../tour.js";
 
-const FIRST = "swing.firstRunDone";
-const firstRunDone = () => {
-  try {
-    return !!localStorage.getItem(FIRST);
-  } catch {
-    return true;
-  }
-};
-const markFirstRun = () => {
-  try {
-    localStorage.setItem(FIRST, "1");
-  } catch {
-    /* private mode */
-  }
-};
 export const PHASE_NAMES = { setup: "Setup", top: "Top", impact: "Impact" };
 
 export default function Progress() {
   const ov = useLoad(() => Promise.all([api.overview(), fetch("/api/history").then((r) => r.json())]), []);
   const [data, hist] = ov.data || [];
   const empty = data && !data.history.length && !hist?.sessions?.length;
-  useEffect(() => {
-    if (empty && !firstRunDone()) window.location.hash = "/welcome";
-  }, [empty]);
 
   const title = (date) => (
     <div className="d-titlerow">
@@ -69,6 +38,7 @@ export default function Progress() {
       <Screen className="narrow g36">
         {title()}
         <Empty />
+        <ReplayTour />
       </Screen>
     );
 
@@ -101,7 +71,7 @@ export default function Progress() {
               </h2>
               <Tags items={ff.causes} />
             </div>
-            <a className="d-btn h52" href="#/range">
+            <a className="d-btn h52" href="#/range" data-tour="practice">
               Start a range session
             </a>
             {L.has_3d && (
@@ -133,7 +103,7 @@ export default function Progress() {
           <h3 className="d-h24" style={{ margin: "0 4px" }}>
             Swing positions
           </h3>
-          <div className="d-tiles3">
+          <div className="d-tiles3" data-tour="score">
             {["setup", "top", "impact"].map((ph) => (
               <a key={ph} className="d-tile" href={`#/s/${encodeURIComponent(L.name)}?phase=${ph}`}>
                 <Badge n={L.score.phases[ph]} size={44} />
@@ -170,7 +140,17 @@ export default function Progress() {
         </span>
         <Chev />
       </a>
+      <ReplayTour />
     </Screen>
+  );
+}
+
+/** Reopens the first-visit tutorial. */
+function ReplayTour() {
+  return (
+    <button className="d-link" style={{ alignSelf: "center", color: "var(--mute)" }} onClick={tour.start}>
+      Replay tour
+    </button>
   );
 }
 
@@ -187,111 +167,13 @@ function Empty() {
         padding: "28px 24px",
       }}
     >
-      <span className="d-panel" style={{ width: 120, height: 150, borderRadius: 20 }}>
-        <img src="/diagrams/bag-at-impact-right.svg" alt="" style={{ height: 130, width: 100 }} />
-      </span>
+      <Mascot pose="sleep" size={110} />
       <h2 className="d-h24">No swings yet</h2>
       <p className="d-body">Film 1 or 2 to find your fault.</p>
-      <a className="d-btn h52" style={{ alignSelf: "stretch" }} href="#/range">
+      <a className="d-btn h52" style={{ alignSelf: "stretch" }} href="#/range" data-tour="practice">
         Film my first swing
       </a>
     </section>
-  );
-}
-
-// First run: three swipeable pages. Any way out marks it done.
-const PAGES = ["Fix one thing", "How it works", "Film from behind"];
-export function FirstRun() {
-  const pg = usePager(3);
-  const last = pg.page === 2;
-  const leave = (to) => () => {
-    markFirstRun();
-    window.location.hash = to;
-  };
-  return (
-    <div className="d-paged" {...pg.handlers}>
-      <div style={{ display: "flex", justifyContent: "flex-end", minHeight: 44, marginBottom: -12 }}>
-        {!last && (
-          <button className="d-link" style={{ fontSize: 17, color: "var(--mute)" }} onClick={leave("/")}>
-            Skip
-          </button>
-        )}
-      </div>
-      <PagerTrack pager={pg}>
-        <section className="d-page">
-          <div className="d-pair even">
-            <figure>
-              <div className="d-panel" style={{ height: "min(300px, 36dvh)" }}>
-                <img
-                  src="/diagrams/bag-at-impact-right.svg"
-                  alt="A good impact position"
-                  style={{ height: 260, width: 150 }}
-                />
-              </div>
-              <figcaption className="d-cap big good">✓ The pros</figcaption>
-            </figure>
-            <figure>
-              <div className="d-panel wrong" style={{ height: "min(300px, 36dvh)" }}>
-                <img
-                  src="/diagrams/bag-at-impact-wrong.svg"
-                  alt="A common fault at impact"
-                  style={{ height: 260, width: 150 }}
-                />
-              </div>
-              <figcaption className="d-cap big bad">✕ Your one fault</figcaption>
-            </figure>
-          </div>
-          <div className="d-section g8">
-            <h1 className="d-title44">Fix one thing at a time.</h1>
-            <p className="d-body">Film a swing. We find what matters most.</p>
-          </div>
-        </section>
-        <section className="d-page">
-          <h1 className="d-title44">How it works</h1>
-          <ol className="d-section" style={{ listStyle: "none", margin: 0, padding: 0 }}>
-            {[
-              ["camera", "Film", "1 or 2 swings"],
-              ["target", "Find", "Your fault, judged against tour pros"],
-              ["ball", "Practice", "Your bucket, coached ball by ball"],
-            ].map(([ic, b, s]) => (
-              <li key={b} className="d-steprow">
-                <span className="d-ico" aria-hidden="true">
-                  {ICONS[ic]}
-                </span>
-                <span className="d-section g2">
-                  <b>{b}</b>
-                  <span className="d-sub">{s}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-        <section className="d-page">
-          <h1 className="d-title44">Film from behind</h1>
-          <div className="d-panel" style={{ height: "min(260px, 31dvh)" }}>
-            <FilmDiagram />
-          </div>
-          <p className="d-body">The camera tells you when you're in frame.</p>
-        </section>
-      </PagerTrack>
-      <Dots pager={pg} names={PAGES} />
-      <div className="d-section g2" style={{ gap: 4 }}>
-        {last ? (
-          <button className="d-btn h60" onClick={leave("/range")}>
-            Film my first swing
-          </button>
-        ) : (
-          <button className="d-btn h60" onClick={() => pg.go(pg.page + 1)}>
-            Next
-          </button>
-        )}
-        {last && (
-          <button className="d-link" style={{ color: "var(--mute)" }} onClick={leave("/")}>
-            Look around first
-          </button>
-        )}
-      </div>
-    </div>
   );
 }
 

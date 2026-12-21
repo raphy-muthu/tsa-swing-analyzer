@@ -2,7 +2,9 @@
 // Drills), and shows a "New version ready" bar when the server's API version doesn't match.
 import { useEffect, useState } from "react";
 import "./daylight.css";
-import Progress, { FirstRun } from "./screens/Progress.jsx";
+import Progress from "./screens/Progress.jsx";
+import Tour from "./screens/Tour.jsx";
+import * as tour from "./tour.js";
 import History from "./screens/History.jsx";
 import Range, { StandaloneDo } from "./screens/Range.jsx";
 import Session from "./screens/Session.jsx";
@@ -10,7 +12,7 @@ import LiveCheck from "./screens/LiveCheck.jsx";
 import Drills, { DrillDetail } from "./screens/Drills.jsx";
 import See3D from "./screens/See3D.jsx";
 
-// Hash routes: #/  #/history  #/welcome  #/range  #/drills[/<family>]  #/drill/<id>  #/do/<id>
+// Hash routes: #/  #/history  #/welcome (opens the tour)  #/range  #/drills[/<family>]  #/drill/<id>  #/do/<id>
 // #/s/<session>  #/see3d/<session>  #/live?metric=<key>
 function parse() {
   const raw = window.location.hash.replace(/^#/, "") || "/";
@@ -93,15 +95,17 @@ export default function App() {
     query,
   } = useRoute();
   const stale = useServerCheck();
+  // #/welcome (old first-run link) opens the tour; a brand-new browser gets it once on its own.
+  useEffect(() => {
+    if (a === "welcome") tour.start();
+    else tour.startIfNew();
+  }, [a]);
 
   // Daylight screens: fixed-height shell, the tab bar in flow (hidden on full-screen steps).
   let screen = null,
     tab = "",
     bar = true;
-  if (a === "welcome") {
-    screen = <FirstRun />;
-    bar = false;
-  } else if (!a) screen = <Progress />;
+  if (a === "welcome" || !a) screen = <Progress />;
   else if (a === "history") screen = <History />;
   else if (a === "s" && b) screen = <Session name={b} phase={query.get("phase")} />;
   else if (a === "see3d" && b) screen = <See3D session={b} metric={query.get("metric")} />;
@@ -131,6 +135,7 @@ export default function App() {
         )}
         {screen}
         {bar && <TabBar tab={tab} />}
+        <Tour />
       </div>
     );
   }

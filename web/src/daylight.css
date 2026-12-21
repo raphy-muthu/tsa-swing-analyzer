@@ -1730,3 +1730,139 @@
   flex-shrink: 1;
   min-height: 96px;
 }
+
+/* ---------------------------------------------------------------- Dimple (Mascot.jsx) and the tour (Tour.jsx) */
+.d-mascot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.d-mascot img {
+  display: block;
+  flex: none;
+  user-select: none;
+}
+.d-mascot img.bounce,
+.tour-body img.bounce {
+  animation: d-bounce 0.5s ease-out;
+}
+@keyframes d-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-4px);
+  }
+}
+.d-bubble {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.d-mascot .d-bubble {
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  border-radius: 18px;
+  padding: 12px 16px;
+  text-align: center;
+}
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.tour-dim {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.45);
+}
+/* The ringed button stays bright: a huge shadow darkens everything around it. */
+.tour-ring {
+  position: fixed;
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 3px var(--good),
+    0 0 0 9999px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+  transition:
+    top 0.2s,
+    left 0.2s,
+    width 0.2s,
+    height 0.2s;
+}
+.tour-card {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  background: var(--card);
+  border-radius: 28px;
+  padding: 16px 20px 20px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  outline: none;
+}
+.tour-card.top {
+  bottom: auto;
+  top: max(16px, env(safe-area-inset-top));
+}
+.tour-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 32px;
+}
+.tour-skip {
+  font-size: 17px;
+  color: var(--mute);
+  min-height: 44px;
+}
+.tour-body {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.tour-body img {
+  flex: none;
+}
+.tour-actions {
+  display: flex;
+  gap: 10px;
+}
+.tour-actions .ghost {
+  width: auto;
+  flex: none;
+  padding: 0 22px;
+  height: 52px;
+}
+.tour-scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tour-scale span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--mute);
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-mascot img.bounce,
+  .tour-body img.bounce {
+    animation: none;
+  }
+  .tour-ring {
+    transition: none;
+  }
+}
