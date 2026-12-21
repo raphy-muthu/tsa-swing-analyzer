@@ -21,7 +21,8 @@ const RANGES = load("../../../data/ranges.json");
 const close = (a, b, tol, what) => {
   assert.equal(a.length, b.length, `${what}: length`);
   a.forEach((v, i) => {
-    const x = Array.isArray(v) ? v : [v], y = Array.isArray(b[i]) ? b[i] : [b[i]];
+    const x = Array.isArray(v) ? v : [v],
+      y = Array.isArray(b[i]) ? b[i] : [b[i]];
     x.forEach((xv, j) => assert.ok(Math.abs(xv - y[j]) <= tol, `${what}[${i}] JS ${xv} vs Python ${y[j]}`));
   });
 };
@@ -62,7 +63,8 @@ test("phase detection finds the same frames as Python", () => {
 test("metrics and scores match", () => {
   const px = fillNans(pose);
   const m = compute(px, SW.events_phone);
-  for (const [k, v] of Object.entries(SW.metrics)) assert.ok(Math.abs(m[k] - v) <= 0.0011, `${k}: JS ${m[k]} vs Python ${v}`);
+  for (const [k, v] of Object.entries(SW.metrics))
+    assert.ok(Math.abs(m[k] - v) <= 0.0011, `${k}: JS ${m[k]} vs Python ${v}`);
   const sc = score(SW.metrics, RANGES);
   assert.deepEqual(sc.phases, SW.score.phases);
   assert.equal(sc.overall, SW.score.overall);
@@ -85,8 +87,13 @@ test("analyzePose runs the whole chain (no audio)", () => {
 test("impact by sound matches", () => {
   const a = toFloat(AU.pcm_int16_b64);
   const on = onsets(a, AU.sr);
-  assert.deepEqual(on.slice(0, AU.onsets.length).map(([t]) => t), AU.onsets.map(([t]) => t));
-  on.slice(0, AU.onsets.length).forEach(([, s], i) => assert.ok(Math.abs(s - AU.onsets[i][1]) / AU.onsets[i][1] < 1e-3, `strength ${i}`));
+  assert.deepEqual(
+    on.slice(0, AU.onsets.length).map(([t]) => t),
+    AU.onsets.map(([t]) => t),
+  );
+  on.slice(0, AU.onsets.length).forEach(([, s], i) =>
+    assert.ok(Math.abs(s - AU.onsets[i][1]) / AU.onsets[i][1] < 1e-3, `strength ${i}`),
+  );
   assert.equal(firstStrongClick(a, AU.sr), AU.first_strong_click);
   assert.equal(impactTimeFromAudio(a, 420, AU.sr), AU.impact_near_420);
   assert.equal(impactTimeFromAudio(a, 1500, AU.sr), AU.impact_near_1500);
@@ -95,9 +102,16 @@ test("impact by sound matches", () => {
 
 test("clip-timing checks match the Python engine", () => {
   // Same pose, but the clock says the clip began 0.5 s before the top / ended 0.1 s after impact.
-  const ev = SW.events_phone, n = SW.ts.length;
+  const ev = SW.events_phone,
+    n = SW.ts.length;
   const late = SW.ts.map((t, i) => (i === 0 ? SW.ts[ev.top] - 500 : t));
-  assert.equal(analyzePose({ px: pose, ts: late, W: SW.W, ranges: RANGES }).error, "the video starts after the swing began");
+  assert.equal(
+    analyzePose({ px: pose, ts: late, W: SW.W, ranges: RANGES }).error,
+    "the video starts after the swing began",
+  );
   const early = SW.ts.map((t, i) => (i === n - 1 ? SW.ts[ev.impact] + 100 : t));
-  assert.equal(analyzePose({ px: pose, ts: early, W: SW.W, ranges: RANGES }).error, "the video stops at impact");
+  assert.equal(
+    analyzePose({ px: pose, ts: early, W: SW.W, ranges: RANGES }).error,
+    "the video stops at impact",
+  );
 });

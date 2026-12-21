@@ -3,37 +3,38 @@
 The fake golfer stands still with shoulders and hips fixed; only the wrists move, following the
 hand-height shape every swing has: still at setup, up to the top, sharply down to impact, up again.
 """
+
 import numpy as np
 
 from swing.phases import detect_phases
 from swing.signals import hand_signals, torso_len
 
 ADDRESS_END, TOP, IMPACT, N = 40, 90, 110, 150
-HIP_Y, TORSO = 600.0, 200.0          # pixels; image y points down
+HIP_Y, TORSO = 600.0, 200.0  # pixels; image y points down
 
 
 def hand_height(f):
     """Hands' height above the hips in torso lengths at frame f."""
     if f <= ADDRESS_END:
-        return -0.6                                       # hanging below the hips at setup
-    if f <= TOP:                                          # backswing: smooth rise to the top
+        return -0.6  # hanging below the hips at setup
+    if f <= TOP:  # backswing: smooth rise to the top
         t = (f - ADDRESS_END) / (TOP - ADDRESS_END)
         return -0.6 + 2.0 * (1 - np.cos(np.pi * t)) / 2
-    if f <= IMPACT:                                       # downswing: fast drop, a bit lower than address
+    if f <= IMPACT:  # downswing: fast drop, a bit lower than address
         t = (f - TOP) / (IMPACT - TOP)
         return 1.4 - 2.1 * t
-    t = (f - IMPACT) / (N - 1 - IMPACT)                   # follow-through
+    t = (f - IMPACT) / (N - 1 - IMPACT)  # follow-through
     return -0.7 + 2.3 * np.sin(np.pi / 2 * t)
 
 
 def fake_swing():
     px = np.zeros((N, 33, 2))
-    px[:, [11, 12]] = [300.0, HIP_Y - TORSO]              # shoulders
-    px[:, [23, 24]] = [300.0, HIP_Y]                      # hips
+    px[:, [11, 12]] = [300.0, HIP_Y - TORSO]  # shoulders
+    px[:, [23, 24]] = [300.0, HIP_Y]  # hips
     for f in range(N):
         y = HIP_Y - hand_height(f) * TORSO
         x = 300.0 + 40 * np.sin(np.pi * min(f, TOP) / TOP) if f > ADDRESS_END else 300.0
-        px[f, [15, 16]] = [x, y]                          # wrists
+        px[f, [15, 16]] = [x, y]  # wrists
     return px
 
 
@@ -43,7 +44,7 @@ def test_torso_length_is_shoulder_to_hip():
 
 def test_hand_height_is_in_torso_lengths_above_the_hips():
     h = hand_signals(fake_swing())["height"]
-    assert abs(h[20] - hand_height(20)) < 1e-6           # flat stretch: smoothing changes nothing
+    assert abs(h[20] - hand_height(20)) < 1e-6  # flat stretch: smoothing changes nothing
 
 
 def test_phases_land_on_the_right_frames():
@@ -69,5 +70,5 @@ def test_golfdb_offset_moves_only_impact():
 
 def test_a_waggle_dip_before_the_swing_is_not_impact():
     px = fake_swing()
-    px[15:20, [15, 16], 1] += 0.5 * TORSO                # hands dip at setup (waggle)
+    px[15:20, [15, 16], 1] += 0.5 * TORSO  # hands dip at setup (waggle)
     assert abs(detect_phases(px, impact_offset=0)["impact"] - IMPACT) <= 1

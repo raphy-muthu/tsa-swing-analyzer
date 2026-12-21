@@ -2,12 +2,31 @@
 bars, practice plan, progress vs last session, R50 shot data.
 Usage (GolfDB reference swing): python report.py <golfdb id> [out.html]
 Phone sessions use analyze.py, which calls render()."""
-import base64, html, os, sys
+
+import base64
+import html
+import os
+import sys
+
 import cv2
 import numpy as np
 
-BONES = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24), (23, 24),
-         (23, 25), (25, 27), (24, 26), (26, 28), (27, 31), (28, 32)]
+BONES = [
+    (11, 12),
+    (11, 13),
+    (13, 15),
+    (12, 14),
+    (14, 16),
+    (11, 23),
+    (12, 24),
+    (23, 24),
+    (23, 25),
+    (25, 27),
+    (24, 26),
+    (26, 28),
+    (27, 31),
+    (28, 32),
+]
 PHASES = (("setup", "Setup", "address"), ("top", "Top", "top"), ("impact", "Impact", "impact"))
 
 
@@ -18,10 +37,14 @@ def crop_box(shape, p, aspect=0.9):
     ok = ~np.isnan(p[:, 0])
     if ok.sum() < 10:
         return 0, 0, W, H
-    y0, y1 = np.min(p[ok, 1]), np.max(p[ok, 1]); body = max(y1 - y0, 1)
+    y0, y1 = np.min(p[ok, 1]), np.max(p[ok, 1])
+    body = max(y1 - y0, 1)
     top, bot = y0 - 0.55 * body, y1 + 0.12 * body
-    h = bot - top; w = h * aspect; cx = np.median(p[ok, 0])
-    x0 = int(np.clip(cx - w / 2, 0, max(0, W - w))); y0c = int(np.clip(top, 0, max(0, H - h)))
+    h = bot - top
+    w = h * aspect
+    cx = np.median(p[ok, 0])
+    x0 = int(np.clip(cx - w / 2, 0, max(0, W - w)))
+    y0c = int(np.clip(top, 0, max(0, H - h)))
     return x0, y0c, int(min(W, x0 + w)), int(min(H, y0c + h))
 
 
@@ -47,20 +70,27 @@ def draw_skeleton(f, p, height=420):
 def tone(u):
     """Colour class for an urgency: good (1-3), warn (4-6), bad (7-10)."""
     return "good" if u <= 3 else ("warn" if u <= 6 else "bad")
+
+
 def fmt(v, unit):
     """A metric value as text: degrees, or signed torso lengths."""
     return f"{v:.1f}°" if unit == "°" else f"{v:+.2f}"
+
+
 e = html.escape
 
 
 def bar(i, r):
     """HTML range bar: outer pros, middle 70%, the median, and this swing's dot."""
-    span = r["p97_5"] - r["p2_5"]; lo, hi = r["p2_5"] - 0.6 * span, r["p97_5"] + 0.6 * span
+    span = r["p97_5"] - r["p2_5"]
+    lo, hi = r["p2_5"] - 0.6 * span, r["p97_5"] + 0.6 * span
     pos = lambda x: 100 * (min(max(x, lo), hi) - lo) / (hi - lo)
-    return (f'<div class="bar"><div class="outer" style="left:{pos(r["p2_5"]):.1f}%;width:{pos(r["p97_5"])-pos(r["p2_5"]):.1f}%"></div>'
-            f'<div class="band" style="left:{pos(r["p15"]):.1f}%;width:{pos(r["p85"])-pos(r["p15"]):.1f}%"></div>'
-            f'<div class="med" style="left:{pos(r["p50"]):.1f}%"></div>'
-            f'<div class="dot {tone(i["urgency"])}" style="left:{pos(i["value"]):.1f}%"></div></div>')
+    return (
+        f'<div class="bar"><div class="outer" style="left:{pos(r["p2_5"]):.1f}%;width:{pos(r["p97_5"]) - pos(r["p2_5"]):.1f}%"></div>'
+        f'<div class="band" style="left:{pos(r["p15"]):.1f}%;width:{pos(r["p85"]) - pos(r["p15"]):.1f}%"></div>'
+        f'<div class="med" style="left:{pos(r["p50"]):.1f}%"></div>'
+        f'<div class="dot {tone(i["urgency"])}" style="left:{pos(i["value"]):.1f}%"></div></div>'
+    )
 
 
 def plan_html(plan):
@@ -69,17 +99,26 @@ def plan_html(plan):
         return ""
     if not plan.get("focus"):
         return f'<section class="plan"><h2>Practice plan</h2><p>{e(plan["message"])}</p></section>'
+
     def block(it, tag):
         """One fault's card: urgency, why it matters, drills, goal."""
-        drills = "".join(f'<li><b>{e(d["name"])}</b>{" · <span class=dose>" + e(d["dose"]) + "</span>" if d["dose"] else ""}'
-                         f'<div>{e(d["how"])}</div></li>' for d in it["drills"])
-        return (f'<div class="pblock"><div class="ptag">{tag}</div><h3>{e(it["label"])} '
-                f'<span class="u {tone(it["urgency"])}">{it["urgency"]}</span></h3>'
-                f'<p class="why">{e(it["why"])}</p><ol>{drills}</ol>'
-                f'<p class="goal">Goal: {e(it["target"])}. {e(it["check"])}</p></div>')
+        drills = "".join(
+            f'<li><b>{e(d["name"])}</b>{" · <span class=dose>" + e(d["dose"]) + "</span>" if d["dose"] else ""}'
+            f'<div>{e(d["how"])}</div></li>'
+            for d in it["drills"]
+        )
+        return (
+            f'<div class="pblock"><div class="ptag">{tag}</div><h3>{e(it["label"])} '
+            f'<span class="u {tone(it["urgency"])}">{it["urgency"]}</span></h3>'
+            f'<p class="why">{e(it["why"])}</p><ol>{drills}</ol>'
+            f'<p class="goal">Goal: {e(it["target"])}. {e(it["check"])}</p></div>'
+        )
+
     nxt = block(plan["next"], "Next up") if plan.get("next") else ""
-    return (f'<section class="plan"><h2>Practice plan</h2><p class="sched">{e(plan["schedule"])}</p>'
-            f'<div class="pgrid">{block(plan["focus"], "Focus now")}{nxt}</div></section>')
+    return (
+        f'<section class="plan"><h2>Practice plan</h2><p class="sched">{e(plan["schedule"])}</p>'
+        f'<div class="pgrid">{block(plan["focus"], "Focus now")}{nxt}</div></section>'
+    )
 
 
 def r50_html(r50):
@@ -88,8 +127,13 @@ def r50_html(r50):
         return ""
     cols = r50["columns"]
     head = "".join(f"<th>{e(c)}</th>" for c in ["Swing", "Urgency"] + cols)
-    body = "".join("<tr>" + f"<td>{e(r['swing'])}</td><td><span class='u {tone(r['urgency'])}'>{r['urgency']}</span></td>"
-                   + "".join(f"<td>{e(str(r['data'].get(c, '')))}</td>" for c in cols) + "</tr>" for r in r50["rows"])
+    body = "".join(
+        "<tr>"
+        + f"<td>{e(r['swing'])}</td><td><span class='u {tone(r['urgency'])}'>{r['urgency']}</span></td>"
+        + "".join(f"<td>{e(str(r['data'].get(c, '')))}</td>" for c in cols)
+        + "</tr>"
+        for r in r50["rows"]
+    )
     warn = f'<p class="warn-t">{e(r50["warning"])}</p>' if r50.get("warning") else ""
     return f'<section class="plan"><h2>R50 shot data</h2>{warn}<div class="tbl"><table><tr>{head}</tr>{body}</table></div></section>'
 
@@ -107,17 +151,26 @@ def render(title, subtitle, sc, ranges, images, plan=None, prev=None, r50=None, 
             if prev and i["key"] in prev:
                 d = i["urgency"] - prev[i["key"]]
                 trend = f'<span class="trend {"up" if d > 0 else "down" if d < 0 else ""}">{prev[i["key"]]}→</span>'
-            rows.append(f'<li><div class="row"><span class="name">{e(i["label"])}</span>'
-                        f'<span class="val">{fmt(i["value"], i["unit"])}</span>{trend}'
-                        f'<span class="u {tone(i["urgency"])}">{i["urgency"]}</span></div>{bar(i, ranges[i["key"]])}'
-                        f'<div class="issue">{e(i["issue"]) if i["issue"] and i["urgency"] > 3 else "&nbsp;"}</div></li>')
+            rows.append(
+                f'<li><div class="row"><span class="name">{e(i["label"])}</span>'
+                f'<span class="val">{fmt(i["value"], i["unit"])}</span>{trend}'
+                f'<span class="u {tone(i["urgency"])}">{i["urgency"]}</span></div>{bar(i, ranges[i["key"]])}'
+                f'<div class="issue">{e(i["issue"]) if i["issue"] and i["urgency"] > 3 else "&nbsp;"}</div></li>'
+            )
         u = sc["phases"][ph]
         img = f'<img alt="{name} frame" src="data:image/jpeg;base64,{images[ph]}">' if images.get(ph) else ""
-        cards.append(f'<section class="card"><header><h2>{name}</h2><span class="pu {tone(u)}">{u}</span></header>'
-                     f'{img}<ul>{"".join(rows)}</ul></section>')
-    hero = (f'<div class="fix"><span class="k">Fix first</span><b>{e(ff["label"])}</b>'
-            f'<span>{e(ff["issue"])} &middot; urgency {ff["urgency"]}/10</span></div>') if ff else \
-           '<div class="fix"><span class="k">Fix first</span><b>Nothing urgent</b><span>every metric is inside the pro range</span></div>'
+        cards.append(
+            f'<section class="card"><header><h2>{name}</h2><span class="pu {tone(u)}">{u}</span></header>'
+            f'{img}<ul>{"".join(rows)}</ul></section>'
+        )
+    hero = (
+        (
+            f'<div class="fix"><span class="k">Fix first</span><b>{e(ff["label"])}</b>'
+            f'<span>{e(ff["issue"])} &middot; urgency {ff["urgency"]}/10</span></div>'
+        )
+        if ff
+        else '<div class="fix"><span class="k">Fix first</span><b>Nothing urgent</b><span>every metric is inside the pro range</span></div>'
+    )
     note_html = "".join(f'<p class="note">{e(n)}</p>' for n in notes)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Swing Report</title>
@@ -171,23 +224,35 @@ light = 95% of pros, tick = pro median, dot = this swing. Phase score = its wors
 
 def golfdb_report(cid):
     """Report for one GolfDB reference swing, using its labelled pose."""
-    from swing import data, metrics, scoring, plan
+    from swing import data, metrics, plan, scoring
     from swing.phases import detect_phases
-    s = data.load(cid); px = s["px"]; ev = detect_phases(px)
-    sc = scoring.score(metrics.compute(px, ev)); R = scoring.load_ranges()
+
+    s = data.load(cid)
+    px = s["px"]
+    ev = detect_phases(px)
+    sc = scoring.score(metrics.compute(px, ev))
+    R = scoring.load_ranges()
     w = int(np.load(f"data/pose/{cid}.npz")["wh"][0])
     images = {}
     for ph, _, fk in PHASES:
-        cap = cv2.VideoCapture(f"data/clips/{cid}.mp4"); cap.set(cv2.CAP_PROP_POS_FRAMES, ev[fk])
-        ok, f = cap.read(); cap.release()
+        cap = cv2.VideoCapture(f"data/clips/{cid}.mp4")
+        cap.set(cv2.CAP_PROP_POS_FRAMES, ev[fk])
+        ok, f = cap.read()
+        cap.release()
         p = data.mirror(px[ev[fk]][None], w)[0] if s["lefty"] else px[ev[fk]]
         images[ph] = draw_skeleton(f, p)
-    player = next((l.split(",")[1].strip().title() for l in open("data/manifest.csv") if l.startswith(f"{cid},")), "")
-    sub = f"GolfDB #{cid} · {player}{' · left-handed (mirrored)' if s['lefty'] else ''} · driver, down-the-line"
+    player = next(
+        (l.split(",")[1].strip().title() for l in open("data/manifest.csv") if l.startswith(f"{cid},")), ""
+    )
+    sub = (
+        f"GolfDB #{cid} · {player}{' · left-handed (mirrored)' if s['lefty'] else ''} · driver, down-the-line"
+    )
     return render("Swing report", sub, sc, R, images, plan=plan.build_plan(sc))
 
 
 if __name__ == "__main__":
-    cid = int(sys.argv[1]); out = sys.argv[2] if len(sys.argv) > 2 else f"reports/{cid}.html"
+    cid = int(sys.argv[1])
+    out = sys.argv[2] if len(sys.argv) > 2 else f"reports/{cid}.html"
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
-    open(out, "w").write(golfdb_report(cid)); print("wrote", out)
+    open(out, "w").write(golfdb_report(cid))
+    print("wrote", out)

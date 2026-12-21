@@ -3,24 +3,31 @@
 Paths, safe session names, JSON reading, re-scoring saved results with the current rules, and
 the practice state file. Every route module imports from here; nothing here defines a route.
 """
-import datetime, json, os, re
+
+import datetime
+import json
+import os
+import re
 
 from fastapi import HTTPException
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SESSIONS = os.environ.get("SWING_SESSIONS") or os.path.join(ROOT, "sessions")   # tests point this at a temp folder
+SESSIONS = os.environ.get("SWING_SESSIONS") or os.path.join(
+    ROOT, "sessions"
+)  # tests point this at a temp folder
 os.makedirs(SESSIONS, exist_ok=True)
 
-from swing.scoring import METRICS, load_ranges  # noqa: E402,F401  (METRICS re-exported for the routes)
-from swing import scoring, style, plan as planner  # noqa: E402
-from swing import practice as P  # noqa: E402
 from swing import content as CT  # noqa: E402
 from swing import diagrams as DG  # noqa: E402
+from swing import plan as planner  # noqa: E402
+from swing import practice as P  # noqa: E402
+from swing import scoring, style  # noqa: E402
+from swing.scoring import METRICS, load_ranges  # noqa: E402,F401  (METRICS re-exported for the routes)
 
-API_VERSION = 16          # bump when the API's response shapes change; must match web/src/App.jsx
-JOBS = {}                 # session name -> running analyze.py process
+API_VERSION = 16  # bump when the API's response shapes change; must match web/src/App.jsx
+JOBS = {}  # session name -> running analyze.py process
 PRACTICE = os.path.join(SESSIONS, "practice.json")
-MEDIA = os.path.join(ROOT, "media")      # drill demo images/videos: media/<drill id>.<ext>
+MEDIA = os.path.join(ROOT, "media")  # drill demo images/videos: media/<drill id>.<ext>
 MEDIA_EXT = (".mp4", ".mov", ".webm", ".jpg", ".jpeg", ".png", ".webp", ".gif")
 
 
@@ -122,7 +129,9 @@ def with_media(d):
         d["diagram"] = {**dg, "right": "/" + dg["right"], "wrong": "/" + dg["wrong"] if dg["wrong"] else None}
     for ext in MEDIA_EXT:
         if os.path.exists(os.path.join(MEDIA, d["id"] + ext)):
-            d["media"] = {"url": f"/media/{d['id']}{ext}", "kind": "video" if ext in (".mp4", ".mov", ".webm") else "image"}
+            d["media"] = {
+                "url": f"/media/{d['id']}{ext}",
+                "kind": "video" if ext in (".mp4", ".mov", ".webm") else "image",
+            }
             break
     return d
-

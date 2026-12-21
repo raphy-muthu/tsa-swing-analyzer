@@ -8,7 +8,11 @@ async function get(path) {
 }
 
 async function post(path, body) {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Request failed (${r.status})`);
   return r.json();
 }
@@ -41,10 +45,19 @@ export const api = {
       x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
       x.onload = () => {
         let body = {};
-        try { body = JSON.parse(x.responseText); } catch { /* not JSON */ }
+        try {
+          body = JSON.parse(x.responseText);
+        } catch {
+          /* not JSON */
+        }
         x.status < 300 ? resolve(body) : reject(new Error(body.detail || `Upload failed (${x.status})`));
       };
-      x.onerror = () => reject(new Error("Upload failed. Check that the computer running Swing Analyzer is on and on the same Wi-Fi."));
+      x.onerror = () =>
+        reject(
+          new Error(
+            "Upload failed. Check that the computer running Swing Analyzer is on and on the same Wi-Fi.",
+          ),
+        );
       x.send(form);
     });
   },

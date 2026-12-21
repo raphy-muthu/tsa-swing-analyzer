@@ -1,5 +1,6 @@
 """API tests through FastAPI's test client, on an empty temporary sessions folder (no video, no
 pose model: these run in about a second). The end-to-end suite (tests/e2e.py) covers real swings."""
+
 import importlib
 import os
 import sys
@@ -14,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 @pytest.fixture(scope="module")
 def client():
     tmp = tempfile.mkdtemp()
-    os.environ["SWING_SESSIONS"] = tmp                  # read when routes.common is imported
+    os.environ["SWING_SESSIONS"] = tmp  # read when routes.common is imported
     sys.path.insert(0, ROOT)
     for m in [m for m in sys.modules if m == "server" or m.startswith("routes")]:
         del sys.modules[m]
@@ -34,13 +35,21 @@ def test_fresh_install_has_no_sessions(client):
 def test_api_version_matches_the_app():
     src = open(os.path.join(ROOT, "web", "src", "App.jsx")).read()
     from routes.common import API_VERSION
+
     assert f"const API_VERSION = {API_VERSION};" in src
 
 
 def test_drill_library_lists_every_family(client):
     fams = client.get("/api/drills").json()["families"]
-    assert {f["key"] for f in fams} == {"address", "arm_hang", "backswing_posture", "trail_arm",
-                                       "early_extension", "head", "swing_plane"}
+    assert {f["key"] for f in fams} == {
+        "address",
+        "arm_hang",
+        "backswing_posture",
+        "trail_arm",
+        "early_extension",
+        "head",
+        "swing_plane",
+    }
     assert all(len(f["rungs"]) == 4 for f in fams)
 
 
@@ -66,8 +75,12 @@ def test_practice_this_needs_a_swing_first(client):
 def test_bad_input_is_refused(client):
     assert client.post("/api/range/practice", json={"family": "nope"}).status_code == 400
     assert client.post("/api/range/from-swings", json={"swings": [], "bucket": "medium"}).status_code == 400
-    assert client.post("/api/range/from-swings", json={"swings": [{"session": "a", "clip": "b"}],
-                                                       "bucket": 5000}).status_code == 400
+    assert (
+        client.post(
+            "/api/range/from-swings", json={"swings": [{"session": "a", "clip": "b"}], "bucket": 5000}
+        ).status_code
+        == 400
+    )
 
 
 def test_files_outside_the_sessions_folder_cant_be_read(client):

@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "predev": "node scripts/copy-mediapipe.mjs",
     "prebuild": "node scripts/copy-mediapipe.mjs",
-    "test": "node --test \"src/engine/**/*.test.js\""
+    "test": "node --test \"src/engine/**/*.test.js\"",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.1.1",
@@ -18,7 +21,13 @@
     "three": "0.170.0"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
     "@vitejs/plugin-react": "4.3.4",
+    "eslint": "9.39.5",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
     "vite": "5.4.21"
   }
 }

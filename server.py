@@ -7,7 +7,11 @@ web/dist, and starts http on :5050 plus https on :5443 (phones only allow the ca
 
 Run:  bash app.sh
 """
-import mimetypes, os, subprocess, sys
+
+import mimetypes
+import os
+import subprocess
+import sys
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
@@ -15,9 +19,10 @@ from fastapi.staticfiles import StaticFiles
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
-mimetypes.add_type("application/wasm", ".wasm")   # MediaPipe runtime for the live check
+mimetypes.add_type("application/wasm", ".wasm")  # MediaPipe runtime for the live check
 
-from routes import drills, models, range as range_routes, sessions  # noqa: E402
+from routes import drills, models, sessions  # noqa: E402
+from routes import range as range_routes  # noqa: E402
 
 app = FastAPI(title="Swing Analyzer")
 for r in (sessions, drills, range_routes, models):
@@ -32,7 +37,7 @@ if os.path.isdir(DIST):
     @app.get("/{path:path}")
     def spa(path: str):
         """Serve a built file, or index.html for any app route (the app routes with #/ itself)."""
-        if path.startswith("api/"):                    # a mistyped API call should fail, not return the app
+        if path.startswith("api/"):  # a mistyped API call should fail, not return the app
             raise HTTPException(404)
         p = os.path.join(DIST, path)
         if path and os.path.isfile(p) and os.path.realpath(p).startswith(os.path.realpath(DIST)):
@@ -40,6 +45,7 @@ if os.path.isdir(DIST):
         # index.html names the current hashed bundles: never let the phone keep an old copy
         return FileResponse(os.path.join(DIST, "index.html"), headers={"Cache-Control": "no-cache"})
 else:
+
     @app.get("/")
     def no_app():
         """Shown when web/dist is missing: the app hasn't been built."""
@@ -49,8 +55,12 @@ else:
 def local_ip():
     """This computer's address on the Wi-Fi, for the phone link (None if offline)."""
     import socket
+
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("8.8.8.8", 80)); ip = s.getsockname()[0]; s.close()
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
         return ip
     except OSError:
         return None
@@ -59,7 +69,8 @@ def local_ip():
 def ensure_cert(ip):
     """Self-signed certificate for this computer's Wi-Fi address. Phones only allow the camera
     on https pages, and the live check needs the camera. Regenerated when the address changes."""
-    d = os.path.join(ROOT, "certs"); os.makedirs(d, exist_ok=True)
+    d = os.path.join(ROOT, "certs")
+    os.makedirs(d, exist_ok=True)
     cert, key = os.path.join(d, f"{ip}.pem"), os.path.join(d, f"{ip}-key.pem")
     if os.path.exists(cert) and os.path.exists(key):
         return cert, key
@@ -76,29 +87,62 @@ basicConstraints = critical, CA:FALSE
 keyUsage = critical, digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth
 """)
-    r = subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "825",
-                        "-keyout", key, "-out", cert, "-config", cfg], capture_output=True, text=True)
+    r = subprocess.run(
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-days",
+            "825",
+            "-keyout",
+            key,
+            "-out",
+            cert,
+            "-config",
+            cfg,
+        ],
+        capture_output=True,
+        text=True,
+    )
     return (cert, key) if r.returncode == 0 else (None, None)
 
 
 if __name__ == "__main__":
     import asyncio
+
     import uvicorn
-    port = int(os.environ.get("PORT", 5050)); sport = int(os.environ.get("HTTPS_PORT", 5443))
+
+    port = int(os.environ.get("PORT", 5050))
+    sport = int(os.environ.get("HTTPS_PORT", 5443))
     ip = local_ip()
     servers = [uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, log_level="warning"))]
     print(f"Swing Analyzer is running.\n  On this computer:  http://localhost:{port}")
     cert, key = ensure_cert(ip) if ip else (None, None)
     if cert:
-        servers.append(uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=sport, log_level="warning",
-                                                     ssl_certfile=cert, ssl_keyfile=key)))
+        servers.append(
+            uvicorn.Server(
+                uvicorn.Config(
+                    app, host="0.0.0.0", port=sport, log_level="warning", ssl_certfile=cert, ssl_keyfile=key
+                )
+            )
+        )
         print(f"  On your phone (same Wi-Fi):  https://{ip}:{sport}")
-        print("  Safari will warn that the connection isn't private: tap Show Details, then visit this website.")
-        print("  (The warning is because the certificate is made by your own computer. The camera needs https.)")
+        print(
+            "  Safari will warn that the connection isn't private: tap Show Details, then visit this website."
+        )
+        print(
+            "  (The warning is because the certificate is made by your own computer. The camera needs https.)"
+        )
     elif ip:
-        print(f"  On your phone (same Wi-Fi):  http://{ip}:{port}   (live camera check unavailable: no https)")
+        print(
+            f"  On your phone (same Wi-Fi):  http://{ip}:{port}   (live camera check unavailable: no https)"
+        )
 
     async def main():
         """Run the http and https servers together."""
         await asyncio.gather(*(s.serve() for s in servers))
+
     asyncio.run(main())

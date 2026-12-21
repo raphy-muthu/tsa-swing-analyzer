@@ -10,8 +10,10 @@ export function compute(px, ev) {
   const A = px[ev.address];
   // Club-plane metrics come from the video pixels (swing/club.py), not the pose: not computed here.
   const keys = Object.entries(METRICS).filter(([key]) => !OPTIONAL.has(key));
-  return Object.fromEntries(keys.map(([key, [, phase]]) => {
-    const v = measure(key, A, px[ev[FRAME_OF[phase]]]);
-    return [key, Math.round(v * 1000) / 1000];
-  }));
+  return Object.fromEntries(
+    keys.map(([key, [, phase]]) => {
+      const v = measure(key, A, px[ev[FRAME_OF[phase]]]);
+      return [key, Math.round(v * 1000) / 1000];
+    }),
+  );
 }

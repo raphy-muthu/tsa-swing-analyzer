@@ -1,4 +1,5 @@
 """Pose models for the in-browser live check, served locally so it works without internet."""
+
 import os
 
 from fastapi import APIRouter, HTTPException
@@ -22,4 +23,3 @@ def model_file(name: str):
     if name not in MODELS or not os.path.exists(os.path.join(ROOT, name)):
         raise HTTPException(404)
     return FileResponse(os.path.join(ROOT, name), media_type="application/octet-stream")
-

@@ -46,7 +46,7 @@ flowchart LR
 6. **Check swing.** One filmed swing mid-session re-measures the fault. Passed: on to targets and
    holes, and next time starts a level higher. Not yet: the rest of the bucket goes back to drills.
 
-**Accuracy** (`python eval_phases.py`, on the half of GolfDB the settings were not tuned on):
+**Accuracy** (`python -m tools.reference.eval_phases`, on the half of GolfDB the settings were not tuned on):
 impact within 5 frames of the labelled frame on 97% of swings, the top on 78%, and the same address
 posture on 90%.
 
@@ -79,19 +79,23 @@ certificate is made by your own computer, so Safari warns once; the camera needs
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest              # 77 unit and API tests, about 2 seconds
+python -m pytest              # 80 unit and API tests, about 2 seconds
+ruff check . && ruff format --check .    # Python lint and format
+(cd web && npm run lint && npm run format:check && npm test)   # web lint, format, engine tests
 python tests/make_clips.py    # once: builds the end-to-end test clips
 python tests/e2e.py           # real swings through the real server, about 15 minutes
-python eval_phases.py         # phase detection vs GolfDB labels (needs the GolfDB data)
+python -m tools.reference.eval_phases   # phase detection vs GolfDB labels (needs the GolfDB data)
 ```
 
-GitHub Actions runs `python -m pytest` on every push and pull request (`.github/workflows/tests.yml`).
+GitHub Actions runs all of these except e2e.py, plus the web build, on every push and pull request
+(`.github/workflows/tests.yml`). Setup, workflow and code rules for contributors: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 | File | What it covers |
 |---|---|
 | `tests/test_scoring.py` | the 1-10 scale, noise, ranking, style discount, optional club metrics |
 | `tests/test_phases.py` | phase detection on a synthetic swing with known frames |
 | `tests/test_range.py` | buckets, session building, the check swing, passing rules, drill gear |
+| `tests/test_plan.py` | the report drills use only common gear and each has a cue |
 | `tests/test_api.py` | every screen's endpoint on a fresh install, bad input, path traversal |
 | `tests/e2e.py` | left-handers, no sound, iPhone HEVC, portrait, 30 fps, two swings in a clip, no golfer, broken files |
 
@@ -124,7 +128,7 @@ web/src/          the phone app (React + Vite)
   rig.js            3D stage and stick figure for See it in 3D (three.js)
   livemetrics.js    the metrics, ported to JavaScript for the live camera check
 data/             tour ranges and the median pro pose (reference data)
-build_ranges.py, prep_golfdb.py, extract_pose.py    rebuild the reference data from GolfDB
+tools/reference/   rebuild the reference data from GolfDB (see CONTRIBUTING.md)
 tests/            unit, API and end-to-end tests
 docs/             requirements, design decisions, design prototypes, screenshots
 ```

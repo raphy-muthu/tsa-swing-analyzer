@@ -16,7 +16,7 @@ analysis quality doesn't depend on the phone.
 peak, sharp drop into a V, rise. Impact is the deepest point of the V, the top is the end of the
 peak, takeaway is when hand speed passes 15% of its backswing peak, and address is the stillest
 stretch before that. Settings were tuned on half of GolfDB and checked on the other half
-(`eval_phases.py`): on the held-out half, impact is within 5 frames 97% of the time, the top 78%,
+(`tools/reference/eval_phases.py`): on the held-out half, impact is within 5 frames 97% of the time, the top 78%,
 and the address frame has the same posture 90% of the time.
 
 **Impact by sound on phone video.** GolfDB's slow-motion TV footage has no reliable sound, so

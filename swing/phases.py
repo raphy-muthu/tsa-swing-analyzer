@@ -5,22 +5,24 @@ Hand height over a swing always has the same shape:
   -> rise again (follow-through).
 Settings were tuned on half the GolfDB swings and checked on the other half.
 """
+
 import numpy as np
+
 from .signals import hand_signals
 
-TOP_WIN, TOP_EPS = 15, 0.01   # heavier smoothing; top = last frame within 0.01 torso of the peak
+TOP_WIN, TOP_EPS = 15, 0.01  # heavier smoothing; top = last frame within 0.01 torso of the peak
 IMPACT_WIN = 11
-GOLFDB_IMPACT_OFFSET = 3      # hands bottom out ~3 frames before club-ball contact in GolfDB's
-                              # TV slow-mo. Frame counts depend on playback speed, so this does
-                              # NOT carry over to phone video: use the impact sound there.
-TAKEAWAY_FRAC = 0.15          # takeaway starts when hand speed passes 15% of peak backswing speed
-STILL_WIN = 9                 # frames averaged when searching for the stillest setup frame
+GOLFDB_IMPACT_OFFSET = 3  # hands bottom out ~3 frames before club-ball contact in GolfDB's
+# TV slow-mo. Frame counts depend on playback speed, so this does
+# NOT carry over to phone video: use the impact sound there.
+TAKEAWAY_FRAC = 0.15  # takeaway starts when hand speed passes 15% of peak backswing speed
+STILL_WIN = 9  # frames averaged when searching for the stillest setup frame
 
 
 def find_impact(h):
     """Deepest V: a low point with high hands both before it (top) and after it (finish)."""
-    before = np.maximum.accumulate(h)                 # highest the hands have been up to each frame
-    after = np.maximum.accumulate(h[::-1])[::-1]      # highest they will be from each frame on
+    before = np.maximum.accumulate(h)  # highest the hands have been up to each frame
+    after = np.maximum.accumulate(h[::-1])[::-1]  # highest they will be from each frame on
     # How deep the V is at each frame: the lower of the two walls minus the hand height. A dip
     # during the waggle has no high wall on its left, so it can't win; impact has both.
     return int(np.argmax(np.minimum(before, after) - h))
@@ -42,7 +44,7 @@ def find_takeaway(speed, top, impact):
         return 0
     # backswing takes ~3x the downswing (tour tempo); look back 4x to stay clear of pre-shot moves
     lo = max(0, top - 4 * max(impact - top, 1))
-    peak_i = lo + int(np.argmax(speed[lo: top + 1]))
+    peak_i = lo + int(np.argmax(speed[lo : top + 1]))
     thr = TAKEAWAY_FRAC * speed[peak_i]
     i = peak_i
     while i > 0 and speed[i] > thr:
@@ -56,7 +58,7 @@ def find_address(speed, takeaway, top):
     if takeaway <= lo:
         return takeaway
     k = np.convolve(speed, np.ones(STILL_WIN) / STILL_WIN, "same")
-    return lo + int(np.argmin(k[lo:takeaway + 1]))
+    return lo + int(np.argmin(k[lo : takeaway + 1]))
 
 
 def detect_phases(px, impact_offset=GOLFDB_IMPACT_OFFSET):

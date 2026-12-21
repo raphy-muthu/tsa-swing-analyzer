@@ -1,5 +1,6 @@
 """Unit tests for swing/range.py and the ladder rules in swing/practice.py: how a bucket of balls
 becomes a session, how the check swing changes it, and what counts as passing."""
+
 import copy
 
 import pytest
@@ -9,8 +10,15 @@ from swing import range as RG
 
 
 def focus(urgency=6, family="early_extension", metric="early_extension", side=1):
-    return {"metric": metric, "label": "Early extension", "urgency": urgency, "issue": "hips thrusting toward ball",
-            "family": family, "side": side, "style_note": None}
+    return {
+        "metric": metric,
+        "label": "Early extension",
+        "urgency": urgency,
+        "issue": "hips thrusting toward ball",
+        "family": family,
+        "side": side,
+        "style_note": None,
+    }
 
 
 # ---------------------------------------------------------------- buckets
@@ -77,17 +85,20 @@ def test_not_yet_turns_the_rest_into_drill_and_feel_work_with_the_same_balls():
     res = RG.adapt(plan, 6)
     assert res["passed"] is False
     kinds = [b["kind"] for b in plan["blocks"]]
-    assert kinds[kinds.index("check") + 1:] == ["drill", "feel"]
+    assert kinds[kinds.index("check") + 1 :] == ["drill", "feel"]
     assert sum(b["balls"] for b in plan["blocks"]) == 70
 
 
-@pytest.mark.parametrize("now,start,passed", [
-    (3, 8, True),     # back in the pro range
-    (4, 6, True),     # at the target and better than before
-    (4, 4, False),    # at the target but no better: started there
-    (5, 8, False),    # better, but not at the target yet
-    (2, 2, True),
-])
+@pytest.mark.parametrize(
+    "now,start,passed",
+    [
+        (3, 8, True),  # back in the pro range
+        (4, 6, True),  # at the target and better than before
+        (4, 4, False),  # at the target but no better: started there
+        (5, 8, False),  # better, but not at the target yet
+        (2, 2, True),
+    ],
+)
 def test_what_counts_as_passing(now, start, passed):
     assert P.passed(now, start) is passed
 
@@ -101,13 +112,24 @@ def test_next_level_goes_up_one_after_a_pass_and_stops_at_full():
 
 # ---------------------------------------------------------------- choosing the focus
 def _score(metrics):
-    ranked = sorted([m for m in metrics if m["urgency"] > 3], key=lambda m: (-m["rank_urgency"], m["priority"]))
+    ranked = sorted(
+        [m for m in metrics if m["urgency"] > 3], key=lambda m: (-m["rank_urgency"], m["priority"])
+    )
     return {"metrics": metrics, "ranked": [m["key"] for m in ranked]}
 
 
 def _m(key, u, priority=1):
-    return {"key": key, "label": key, "urgency": u, "rank_urgency": u, "priority": priority, "issue": "x",
-            "value": 100.0, "p15": 0.0, "p85": 1.0}
+    return {
+        "key": key,
+        "label": key,
+        "urgency": u,
+        "rank_urgency": u,
+        "priority": priority,
+        "issue": "x",
+        "value": 100.0,
+        "p15": 0.0,
+        "p85": 1.0,
+    }
 
 
 def test_focus_is_the_top_ranked_fault():

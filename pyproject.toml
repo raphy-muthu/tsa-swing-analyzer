@@ -1,0 +1,31 @@
+# Settings for the Python tools. The app's packages are in requirements.txt.
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["golfdb", "web", "sessions", "data"]
+
+[tool.ruff.lint]
+# E/W: style errors, F: real mistakes (unused names, undefined names), B: likely bugs, I: import order.
+select = ["E", "W", "F", "B", "I"]
+ignore = [
+  "E731",  # small named lambdas are used on purpose for one-line helpers
+  "E741",  # single-letter names like l are used in maths code next to the formulas they come from
+  "B008",  # FastAPI declares uploads as File(...) in the parameter default; that is its documented pattern
+  "B905",  # zip(strict=...) would turn a length mismatch into a crash; lengths are checked where it matters
+]
+
+[tool.ruff.format]
+quote-style = "preserve"
+
+[tool.ruff.lint.pycodestyle]
+# The formatter wraps code at 110. Strings and comments it can't wrap may run to 120.
+max-line-length = 120
+
+[tool.ruff.lint.per-file-ignores]
+# Coaching text, HTML and SVG templates: one sentence or one tag per line reads better than split strings.
+"swing/practice.py" = ["E501"]
+"swing/plan.py" = ["E501"]
+"swing/content.py" = ["E501"]
+"swing/diagrams.py" = ["E501"]
+"report.py" = ["E501"]

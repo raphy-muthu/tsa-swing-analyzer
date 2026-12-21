@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "../icons.jsx";
 
 // Swing check camera: the whole frame (contain), dark on purpose. The phone watches for you to be in
 // frame (feet and head), then records on its own: it starts recording as soon as you're framed, marks
@@ -18,33 +19,62 @@ const COPY = {
   manual: { status: "Recording", hint: "Tap Stop after your finish" },
   saved: { status: "Got it. Measuring…", hint: "" },
 };
-const SEEN = 0.5;                 // landmark visibility to count as in frame
-const FAST = 0.05;                // wrist speed, torso lengths per frame: a swing
-const SETTLE_MS = 1500;           // still this long after the swing = done
-const MAX_WAIT_MS = 25000;        // restart the waiting recording so clips stay short
+const SEEN = 0.5; // landmark visibility to count as in frame
+const FAST = 0.05; // wrist speed, torso lengths per frame: a swing
+const SETTLE_MS = 1500; // still this long after the swing = done
+const MAX_WAIT_MS = 25000; // restart the waiting recording so clips stay short
 
 const mime = () => {
   if (typeof MediaRecorder === "undefined") return null;
-  for (const t of ["video/mp4", "video/webm;codecs=vp9", "video/webm"]) if (MediaRecorder.isTypeSupported(t)) return t;
+  for (const t of ["video/mp4", "video/webm;codecs=vp9", "video/webm"])
+    if (MediaRecorder.isTypeSupported(t)) return t;
   return "";
 };
 
-export default function SwingCam({ label, step, hint, state: outer, error, onClip, onClose, again = false, extra = null }) {
-  const video = useRef(null), file = useRef(null);
+export default function SwingCam({
+  label,
+  step,
+  hint,
+  state: outer,
+  error,
+  onClip,
+  onClose,
+  again = false,
+  extra = null,
+}) {
+  const video = useRef(null),
+    file = useRef(null);
   const [st, setSt] = useState("starting");
   const [err, setErr] = useState(null);
   const rec = useRef(null);
   const api = useRef({});
   const more = useRef(again);
   more.current = again;
-  const cb = useRef(onClip);                     // the effect below runs once; always call the latest
+  const cb = useRef(onClip); // the effect below runs once; always call the latest
   cb.current = onClip;
   const state = outer || st;
 
   useEffect(() => {
-    let stop = false, stream, lm, raf, lock;
-    const s = { phase: "framing", framedSince: 0, prev: null, swingAt: 0, top: false, stillSince: 0, recAt: 0 };
-    navigator.wakeLock?.request("screen").then((l) => { lock = l; }).catch(() => {});
+    let stop = false,
+      stream,
+      lm,
+      raf,
+      lock;
+    const s = {
+      phase: "framing",
+      framedSince: 0,
+      prev: null,
+      swingAt: 0,
+      top: false,
+      stillSince: 0,
+      recAt: 0,
+    };
+    navigator.wakeLock
+      ?.request("screen")
+      .then((l) => {
+        lock = l;
+      })
+      .catch(() => {});
 
     const startRec = () => {
       const type = mime();
@@ -55,127 +85,276 @@ export default function SwingCam({ label, step, hint, state: outer, error, onCli
       r.onstop = () => {
         if (r.discard) return;
         const t = r.mimeType || type || "video/webm";
-        cb.current(new File([new Blob(chunks, { type: t })], `check.${t.includes("mp4") ? "mp4" : "webm"}`, { type: t }));
+        cb.current(
+          new File([new Blob(chunks, { type: t })], `check.${t.includes("mp4") ? "mp4" : "webm"}`, {
+            type: t,
+          }),
+        );
       };
       r.start(250);
-      rec.current = r; s.recAt = performance.now();
+      rec.current = r;
+      s.recAt = performance.now();
       return true;
     };
-    const stopRec = (discard) => { const r = rec.current; rec.current = null; if (r && r.state !== "inactive") { r.discard = discard; r.stop(); } };
+    const stopRec = (discard) => {
+      const r = rec.current;
+      rec.current = null;
+      if (r && r.state !== "inactive") {
+        r.discard = discard;
+        r.stop();
+      }
+    };
     api.current = {
-      manual: () => { stopRec(true); if (startRec()) { s.phase = "manual"; setSt("manual"); } },
+      manual: () => {
+        stopRec(true);
+        if (startRec()) {
+          s.phase = "manual";
+          setSt("manual");
+        }
+      },
       stop: () => {
         stopRec(false);
-        if (more.current) {                      // watch for the next swing
+        if (more.current) {
+          // watch for the next swing
           Object.assign(s, { phase: "framing", framedSince: 0, prev: null, top: false, stillSince: 0 });
           setSt("framing");
-        } else { s.phase = "saved"; setSt("saved"); }
+        } else {
+          s.phase = "saved";
+          setSt("saved");
+        }
       },
     };
 
     const step = (p, now) => {
       if (s.phase === "saved" || s.phase === "manual") return;
-      const vis = (i) => p && p[i] && (p[i].visibility ?? 1) > SEEN && p[i].x > 0.02 && p[i].x < 0.98 && p[i].y > 0.02 && p[i].y < 0.98;
+      const vis = (i) =>
+        p &&
+        p[i] &&
+        (p[i].visibility ?? 1) > SEEN &&
+        p[i].x > 0.02 &&
+        p[i].x < 0.98 &&
+        p[i].y > 0.02 &&
+        p[i].y < 0.98;
       if (s.phase === "framing" || s.phase === "nobody" || s.phase === "ready") {
         const person = p && vis(11) && vis(12);
         const framed = person && vis(0) && (vis(27) || vis(28));
         if (!framed) {
           s.framedSince = 0;
           const ph = person ? "framing" : "nobody";
-          if (s.phase !== ph) { s.phase = ph; setSt(ph); stopRec(true); }
+          if (s.phase !== ph) {
+            s.phase = ph;
+            setSt(ph);
+            stopRec(true);
+          }
           return;
         }
         if (!s.framedSince) s.framedSince = now;
-        if (s.phase !== "ready" && now - s.framedSince > 800) { s.phase = "ready"; setSt("ready"); startRec(); }
-        if (s.phase === "ready" && rec.current && now - s.recAt > MAX_WAIT_MS) { stopRec(true); startRec(); }
+        if (s.phase !== "ready" && now - s.framedSince > 800) {
+          s.phase = "ready";
+          setSt("ready");
+          startRec();
+        }
+        if (s.phase === "ready" && rec.current && now - s.recAt > MAX_WAIT_MS) {
+          stopRec(true);
+          startRec();
+        }
       }
       if (s.phase !== "ready" && s.phase !== "recording") return;
       if (!p) return;
-      const torso = Math.hypot((p[11].x + p[12].x - p[23].x - p[24].x) / 2, (p[11].y + p[12].y - p[23].y - p[24].y) / 2) || 0.25;
+      const torso =
+        Math.hypot(
+          (p[11].x + p[12].x - p[23].x - p[24].x) / 2,
+          (p[11].y + p[12].y - p[23].y - p[24].y) / 2,
+        ) || 0.25;
       const w = { x: (p[15].x + p[16].x) / 2, y: (p[15].y + p[16].y) / 2 };
       const v = s.prev ? Math.hypot(w.x - s.prev.x, w.y - s.prev.y) / torso : 0;
       s.prev = w;
       const above = w.y < Math.min(p[11].y, p[12].y);
-      if (s.phase === "ready" && v > FAST) { s.phase = "recording"; s.swingAt = now; s.top = above; setSt("recording"); }
+      if (s.phase === "ready" && v > FAST) {
+        s.phase = "recording";
+        s.swingAt = now;
+        s.top = above;
+        setSt("recording");
+      }
       if (s.phase === "recording") {
         if (above) s.top = true;
-        if (v > FAST / 3) s.stillSince = 0; else if (!s.stillSince) s.stillSince = now;
+        if (v > FAST / 3) s.stillSince = 0;
+        else if (!s.stillSince) s.stillSince = now;
         if (s.top && s.stillSince && now - s.stillSince > SETTLE_MS) api.current.stop();
-        else if (!s.top && s.stillSince && now - s.stillSince > SETTLE_MS) { s.phase = "ready"; setSt("ready"); }  // a waggle, not a swing
+        else if (!s.top && s.stillSince && now - s.stillSince > SETTLE_MS) {
+          s.phase = "ready";
+          setSt("ready");
+        } // a waggle, not a swing
         else if (now - s.swingAt > 12000) api.current.stop();
       }
     };
 
     (async () => {
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error("The camera needs a secure connection. On your phone, open the https:// address that the Terminal printed.");
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: true })
-          .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }));
+        if (!navigator.mediaDevices?.getUserMedia)
+          throw new Error(
+            "The camera needs a secure connection. On your phone, open the https:// address that the Terminal printed.",
+          );
+        stream = await navigator.mediaDevices
+          .getUserMedia({ video: { facingMode: "environment" }, audio: true })
+          .catch(() =>
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }),
+          );
         if (stop) return;
         video.current.srcObject = stream;
         video.current.muted = true;
         await video.current.play();
-        s.phase = "framing"; setSt("framing");
+        s.phase = "framing";
+        setSt("framing");
         const [{ FilesetResolver, PoseLandmarker }, models] = await Promise.all([
-          import("@mediapipe/tasks-vision"), fetch("/api/models").then((r) => r.json()),
+          import("@mediapipe/tasks-vision"),
+          fetch("/api/models").then((r) => r.json()),
         ]);
         if (stop || !models.models.length) return;
         const files = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
         const pick = models.models.find((m) => m.includes("lite")) || models.models[0];
-        const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `/models/${pick}`, delegate }, runningMode: "VIDEO", numPoses: 1 });
+        const make = (delegate) =>
+          PoseLandmarker.createFromOptions(files, {
+            baseOptions: { modelAssetPath: `/models/${pick}`, delegate },
+            runningMode: "VIDEO",
+            numPoses: 1,
+          });
         lm = await make("GPU").catch(() => make("CPU"));
         const loop = () => {
           if (stop) return;
           const v = video.current;
-          if (v?.readyState >= 2) { const now = performance.now(); step(lm.detectForVideo(v, now).landmarks?.[0], now); }
+          if (v?.readyState >= 2) {
+            const now = performance.now();
+            step(lm.detectForVideo(v, now).landmarks?.[0], now);
+          }
           raf = requestAnimationFrame(loop);
         };
         loop();
       } catch (e) {
         if (stop) return;
-        setErr(e.name === "NotAllowedError" ? "Camera blocked. Allow it in Settings, or choose a video."
-          : e.name === "NotFoundError" ? "No camera found. Choose a video instead." : e.message || String(e));
+        setErr(
+          e.name === "NotAllowedError"
+            ? "Camera blocked. Allow it in Settings, or choose a video."
+            : e.name === "NotFoundError"
+              ? "No camera found. Choose a video instead."
+              : e.message || String(e),
+        );
       }
     })();
     return () => {
-      stop = true; cancelAnimationFrame(raf); stopRec(true);
-      stream?.getTracks().forEach((t) => t.stop()); lm?.close?.(); lock?.release?.();
+      stop = true;
+      cancelAnimationFrame(raf);
+      stopRec(true);
+      stream?.getTracks().forEach((t) => t.stop());
+      lm?.close?.();
+      lock?.release?.();
     };
   }, []);
 
   const c = COPY[state] || COPY.framing;
-  const pill = state === "ready" ? { background: "oklch(0.8 0.14 155)", color: "#000" }
-    : state === "recording" || state === "manual" ? { background: "oklch(0.54 0.2 28)", color: "#fff" } : { background: "rgba(0,0,0,.7)", color: "#fff" };
+  const pill =
+    state === "ready"
+      ? { background: "oklch(0.8 0.14 155)", color: "#000" }
+      : state === "recording" || state === "manual"
+        ? { background: "oklch(0.54 0.2 28)", color: "#fff" }
+        : { background: "rgba(0,0,0,.7)", color: "#fff" };
   const showGuide = ["framing", "nobody", "ready", "starting"].includes(state);
   const msg = err || error;
   return (
     <div className="d-cam" role="dialog" aria-label="Swing check camera">
       <video ref={video} playsInline muted aria-label="Live camera view from behind the golfer" />
-      {(state === "recording" || state === "manual") && <div className="edge" style={{ boxShadow: "inset 0 0 0 6px oklch(0.65 0.2 28)" }} />}
+      {(state === "recording" || state === "manual") && (
+        <div className="edge" style={{ boxShadow: "inset 0 0 0 6px oklch(0.65 0.2 28)" }} />
+      )}
       {showGuide && <div className={`guide ${state === "ready" ? "ok" : ""}`} aria-hidden="true" />}
       <div className="bar" style={{ top: "calc(var(--top) - 6px)", justifyContent: "space-between" }}>
-        <span className="chip">{label}{step ? ` · ${step}` : ""}</span>
-        <button className="x" onClick={onClose} aria-label="Pause, back to the session"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg></button>
+        <span className="chip">
+          {label}
+          {step ? ` · ${step}` : ""}
+        </span>
+        <button className="x" onClick={onClose} aria-label="Pause, back to the session">
+          <Icon name="close" />
+        </button>
       </div>
       <div className="bar" role="status" aria-live="polite" style={{ top: "calc(var(--top) + 58px)" }}>
-        {msg ? <div className="pill" style={{ background: "rgba(0,0,0,.75)", color: "#fff", maxWidth: 340, textAlign: "center" }}>{msg}</div> : (
+        {msg ? (
+          <div
+            className="pill"
+            style={{ background: "rgba(0,0,0,.75)", color: "#fff", maxWidth: 340, textAlign: "center" }}
+          >
+            {msg}
+          </div>
+        ) : (
           <div className="pill" style={pill}>
-            {(state === "recording" || state === "manual") && <i className="rec-dot" style={{ width: 12, height: 12, borderRadius: 999, background: "#fff" }} />}
-            {state === "ready" && <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>}
-            {(state === "saved" || state === "starting") && <i className="an-spin" style={{ width: 16, height: 16, borderRadius: 999, border: "2.5px solid currentColor", borderRightColor: "transparent" }} />}
+            {(state === "recording" || state === "manual") && (
+              <i
+                className="rec-dot"
+                style={{ width: 12, height: 12, borderRadius: 999, background: "#fff" }}
+              />
+            )}
+            {state === "ready" && (
+              <Icon
+                name="checkBold"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              />
+            )}
+            {(state === "saved" || state === "starting") && (
+              <i
+                className="an-spin"
+                style={{
+                  width: 16,
+                  height: 16,
+                  borderRadius: 999,
+                  border: "2.5px solid currentColor",
+                  borderRightColor: "transparent",
+                }}
+              />
+            )}
             <span>{c.status}</span>
           </div>
         )}
       </div>
-      <input ref={file} type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { if (!more.current) setSt("saved"); cb.current(f); } }} />
+      <input
+        ref={file}
+        type="file"
+        accept="video/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files[0];
+          e.target.value = "";
+          if (f) {
+            if (!more.current) setSt("saved");
+            cb.current(f);
+          }
+        }}
+      />
       <div className="bar" style={{ bottom: "var(--bottom)", flexDirection: "column", gap: 12 }}>
         {state !== "saved" && extra}
         {state !== "saved" && (
           <div style={{ display: "flex", gap: 8 }}>
-            {state === "manual"
-              ? <button className="manual" style={{ background: "#fff", color: "#000" }} onClick={() => api.current.stop?.()}>Stop</button>
-              : <button className="manual" onClick={() => api.current.manual?.()}>Record myself</button>}
-            <button className="manual" onClick={() => file.current.click()}>Choose a video</button>
+            {state === "manual" ? (
+              <button
+                className="manual"
+                style={{ background: "#fff", color: "#000" }}
+                onClick={() => api.current.stop?.()}
+              >
+                Stop
+              </button>
+            ) : (
+              <button className="manual" onClick={() => api.current.manual?.()}>
+                Record myself
+              </button>
+            )}
+            <button className="manual" onClick={() => file.current.click()}>
+              Choose a video
+            </button>
           </div>
         )}
         {(hint || c.hint) && <span className="hint">{state === "saved" ? hint || "" : c.hint}</span>}

@@ -8,16 +8,24 @@ for matching, so the faults those metrics catch can't be matched away.
 
 Depth (along the target line) is the least reliable direction from one camera, so it counts for less.
 """
-import json, os
+
+import json
+import os
+
 import numpy as np
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "data")
-SEG = 60                    # samples per swing part: address -> top -> impact -> finish = 3*SEG + 1
+SEG = 60  # samples per swing part: address -> top -> impact -> finish = 3*SEG + 1
 EV = ["address", "top", "impact", "finish"]
-K = 5                       # pros in the match: one pro's quirks shouldn't become your faults
-PULL = 0.5                  # how far the ranges move toward the matched pros (5 pros is a small sample)
+K = 5  # pros in the match: one pro's quirks shouldn't become your faults
+PULL = 0.5  # how far the ranges move toward the matched pros (5 pros is a small sample)
 DEPTH_W = 0.3
-SAMPLES = {"halfway back": SEG // 2, "top": SEG, "halfway down": SEG + SEG // 2, "follow-through": 2 * SEG + SEG // 2}
+SAMPLES = {
+    "halfway back": SEG // 2,
+    "top": SEG,
+    "halfway down": SEG + SEG // 2,
+    "follow-through": 2 * SEG + SEG // 2,
+}
 
 
 def resample(a, ev):
@@ -26,7 +34,8 @@ def resample(a, ev):
     for i in range(3):
         f0, f1 = ev[EV[i]], ev[EV[i + 1]]
         t = np.linspace(f0, f1, SEG + 1)[:-1] if i < 2 else np.linspace(f0, f1, SEG + 1)
-        k = np.clip(np.floor(t).astype(int), 0, len(a) - 2); u = (t - k)[:, None, None]
+        k = np.clip(np.floor(t).astype(int), 0, len(a) - 2)
+        u = (t - k)[:, None, None]
         out.append(a[k] * (1 - u) + a[k + 1] * u)
     return np.concatenate(out)
 
@@ -50,8 +59,8 @@ def features(s):
         f += [hand[i, 0], hand[i, 1], DEPTH_W * hand[i, 2]]
     p = s[0]
     seg = lambda a, b: np.linalg.norm(p[a] - p[b])
-    f.append((seg(11, 13) + seg(13, 15) + seg(12, 14) + seg(14, 16)) / 2)      # arm length
-    f.append((seg(23, 25) + seg(25, 27) + seg(24, 26) + seg(26, 28)) / 2)      # leg length
+    f.append((seg(11, 13) + seg(13, 15) + seg(12, 14) + seg(14, 16)) / 2)  # arm length
+    f.append((seg(23, 25) + seg(25, 27) + seg(24, 26) + seg(26, 28)) / 2)  # leg length
     return np.array(f)
 
 
@@ -62,7 +71,10 @@ def load_pros():
 
 
 def match(doc, pros=None, k=K):
-    """doc: a swing3d doc (swing/world.py). -> {"pros": [{id, player, similarity}], "shift": {metric: delta}} or None."""
+    """doc: a swing3d doc (swing/world.py).
+
+    Returns {"pros": [{id, player, similarity}], "shift": {metric: delta}}, or None.
+    """
     pros = pros or load_pros()
     if not pros or not doc:
         return None
@@ -71,22 +83,34 @@ def match(doc, pros=None, k=K):
     F = np.array([p["features"] for p in pros["pros"]])
     mu, sd = F.mean(axis=0), F.std(axis=0) + 1e-6
     d = np.linalg.norm((F - mu) / sd - (f - mu) / sd, axis=1)
-    order, seen = [], set()                              # nearest k, one swing per player
+    order, seen = [], set()  # nearest k, one swing per player
     for i in np.argsort(d):
         if pros["pros"][i]["player"] not in seen:
-            order.append(i); seen.add(pros["pros"][i]["player"])
+            order.append(i)
+            seen.add(pros["pros"][i]["player"])
         if len(order) == k:
             break
     near = [pros["pros"][i] for i in order]
-    typical = float(np.median(d))                       # how far apart two random-ish swings are
+    typical = float(np.median(d))  # how far apart two random-ish swings are
     shift = {}
     for m, p50 in pros["global_p50"].items():
         vals = [p["metrics"][m] for p in near if p["metrics"].get(m) is not None]
         if vals:
             shift[m] = round(PULL * (float(np.median(vals)) - p50), 4)
-    return {"pros": [{"id": p["id"], "player": p["player"], "similarity": round(max(0.0, 1 - float(d[i]) / (2 * typical)), 2)}
-                     for p, i in zip(near, order)],
-            "k": k, "pull": PULL, "n_pros": len(pros["pros"]), "shift": shift}
+    return {
+        "pros": [
+            {
+                "id": p["id"],
+                "player": p["player"],
+                "similarity": round(max(0.0, 1 - float(d[i]) / (2 * typical)), 2),
+            }
+            for p, i in zip(near, order)
+        ],
+        "k": k,
+        "pull": PULL,
+        "n_pros": len(pros["pros"]),
+        "shift": shift,
+    }
 
 
 def shifted(ranges, m):

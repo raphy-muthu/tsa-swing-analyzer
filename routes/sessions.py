@@ -1,11 +1,25 @@
 """Swing analyses: the Progress tab, history, one session, one swing, photos, 3D and pro data."""
+
 import os
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from .common import (API_VERSION, JOBS, METRICS, ROOT, SESSIONS, find_3d, load_ranges, natural, ranges_for,
-                     read_json, rescore, scoring, sdir)
+from .common import (
+    API_VERSION,
+    JOBS,
+    METRICS,
+    ROOT,
+    SESSIONS,
+    find_3d,
+    load_ranges,
+    natural,
+    ranges_for,
+    read_json,
+    rescore,
+    scoring,
+    sdir,
+)
 
 router = APIRouter()
 PRO_POSE = read_json(os.path.join(ROOT, "data", "pro_pose.json"), {})
@@ -18,7 +32,7 @@ def overview():
     hist = read_json(os.path.join(SESSIONS, "history.json"), [])
     running = [n for n, j in JOBS.items() if j.poll() is None]
     metrics = [{"key": k, "label": v[0], "phase": v[1], "unit": v[2]} for k, v in METRICS.items()]
-    for h in hist:                                   # re-score stored medians with current rules
+    for h in hist:  # re-score stored medians with current rules
         if h.get("median"):
             sc = scoring.score(h["median"], ranges_for(h))
             h["overall"], h["phases"] = sc["overall"], sc["phases"]
@@ -28,7 +42,13 @@ def overview():
         latest = rescore(read_json(os.path.join(sdir(hist[-1]["session"]), "session.json")))
         if latest:
             latest["has_3d"] = bool(find_3d(latest["name"], latest))
-    return {"api_version": API_VERSION, "history": hist, "metrics": metrics, "running": running, "latest": latest}
+    return {
+        "api_version": API_VERSION,
+        "history": hist,
+        "metrics": metrics,
+        "running": running,
+        "latest": latest,
+    }
 
 
 @router.get("/api/history")
@@ -47,15 +67,35 @@ def history():
             if not rg.get("plan"):
                 continue
             chk = rg.get("check") or {}
-            out.append({"session": n, "kind": "range", "date": n[:10], "overall": rg.get("overall"),
-                        "swings": rg.get("swing_count"), "finished": bool(rg.get("finished")),
-                        "check": {"start": chk.get("start_urgency"), "now": chk.get("urgency"), "passed": chk.get("passed")} if chk else None})
+            out.append(
+                {
+                    "session": n,
+                    "kind": "range",
+                    "date": n[:10],
+                    "overall": rg.get("overall"),
+                    "swings": rg.get("swing_count"),
+                    "finished": bool(rg.get("finished")),
+                    "check": {
+                        "start": chk.get("start_urgency"),
+                        "now": chk.get("urgency"),
+                        "passed": chk.get("passed"),
+                    }
+                    if chk
+                    else None,
+                }
+            )
         elif n in hist:
             s = read_json(os.path.join(d, "session.json")) or {}
             sc = scoring.score(hist[n]["median"], ranges_for(hist[n])) if hist[n].get("median") else None
-            out.append({"session": n, "kind": "full" if (s.get("swing_count") or hist[n].get("swings", 1)) > 2 else "analysis",
-                        "date": n[:10], "overall": sc["overall"] if sc else hist[n].get("overall"),
-                        "swings": s.get("swing_count") or hist[n].get("swings")})
+            out.append(
+                {
+                    "session": n,
+                    "kind": "full" if (s.get("swing_count") or hist[n].get("swings", 1)) > 2 else "analysis",
+                    "date": n[:10],
+                    "overall": sc["overall"] if sc else hist[n].get("overall"),
+                    "swings": s.get("swing_count") or hist[n].get("swings"),
+                }
+            )
     out.sort(key=lambda x: natural(x["session"]), reverse=True)
     return {"sessions": out}
 
@@ -98,7 +138,7 @@ def swing_3d(name: str):
 
 @router.get("/api/pro-3d/{pid}")
 def pro_3d_one(pid: str):
-    """One pro's swing on the shared clock (build_pro3d.py), for showing your closest match."""
+    """One pro's swing on the shared clock (tools/reference/build_pro3d.py), for showing your closest match."""
     p = os.path.join(ROOT, "data", "pros3d", f"{os.path.basename(pid)}.json")
     if not os.path.exists(p):
         raise HTTPException(404, "No 3D for this pro")
@@ -107,10 +147,10 @@ def pro_3d_one(pid: str):
 
 @router.get("/api/pro-3d")
 def pro_3d():
-    """Typical pro swing in 3D: median of GolfDB pros (build_pro3d.py)."""
+    """Typical pro swing in 3D: median of GolfDB pros (tools/reference/build_pro3d.py)."""
     p = os.path.join(ROOT, "data", "pro_3d.json")
     if not os.path.exists(p):
-        raise HTTPException(404, "data/pro_3d.json missing: run build_pro3d.py")
+        raise HTTPException(404, "data/pro_3d.json missing: run python -m tools.reference.build_pro3d")
     return FileResponse(p, media_type="application/json")
 
 
@@ -127,4 +167,3 @@ def image(name: str, file: str):
 def pro_pose():
     """Typical pro skeleton (median of the GolfDB reference swings) at each swing event."""
     return {k: v for k, v in PRO_POSE.items() if isinstance(v, list)}
-

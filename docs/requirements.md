@@ -20,7 +20,7 @@ no alignment sticks, no launch monitor, no coach.
 | # | Requirement | How it's checked |
 |---|---|---|
 | R1 | Measure a swing from 1-2 phone videos filmed from behind (down the line). | e2e.py runs real swings end to end |
-| R2 | Find address, takeaway, top and impact in the video without any tapping or trimming. | eval_phases.py vs GolfDB labels; test_phases.py |
+| R2 | Find address, takeaway, top and impact in the video without any tapping or trimming. | tools/reference/eval_phases.py vs GolfDB labels; test_phases.py |
 | R3 | Measure 13 body positions plus swing plane (when the club is visible) in units that don't depend on the golfer's size or camera distance. | metrics in torso lengths and degrees; test_phases.py checks the scale |
 | R4 | Score each measurement 1-10 against 193 tour swings, so 1-3 means "like the pros." | test_scoring.py |
 | R5 | Pick the one fault to fix first, and say so when the evidence is thin instead of refusing. | test_range.py (choosing the focus) |
@@ -50,4 +50,4 @@ no alignment sticks, no launch monitor, no coach.
   Garmin R50 / GSPro CSV next to the clips, but it isn't used for scoring).
 - Club head speed.
 - Logging every ball. The drill's prop gives the feedback; the check swing is the measurement.
-- Running without the computer. The phone needs the Mac on the same network (see Open work in CLAUDE.md).
+- Running without the computer. The phone needs the Mac on the same network (the in-browser engine in web/src/engine is the planned fix).

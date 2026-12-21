@@ -2,7 +2,7 @@
 // nearly all its energy is high frequency and it starts within a millisecond.
 import { median, percentile } from "./numeric.js";
 
-export const SPEED_OF_SOUND = 343.0;   // m/s
+export const SPEED_OF_SOUND = 343.0; // m/s
 export const soundDelayMs = (distanceM) => (1000 * distanceM) / SPEED_OF_SOUND;
 
 /** Candidate clicks as [timeMs, strength], strongest first. audio: mono samples in -1..1. */
@@ -13,7 +13,7 @@ export function onsets(audio, sr = 48000, hopMs = 1.0) {
   for (let j = 0; j < n; j++) {
     let s = 0;
     for (let i = j * hop; i < (j + 1) * hop; i++) {
-      const d = i === 0 ? 0 : audio[i] - audio[i - 1];      // crude high-pass: first difference
+      const d = i === 0 ? 0 : audio[i] - audio[i - 1]; // crude high-pass: first difference
       s += d * d;
     }
     env[j] = Math.sqrt(s / hop);
@@ -22,7 +22,8 @@ export function onsets(audio, sr = 48000, hopMs = 1.0) {
   const med = median(rise);
   const thr = med + 8 * (percentile(rise, 90) - med + 1e-9);
   const peaks = [];
-  for (let i = 1; i < n - 1; i++) if (rise[i] > thr && rise[i] >= rise[i - 1] && rise[i] >= rise[i + 1]) peaks.push(i);
+  for (let i = 1; i < n - 1; i++)
+    if (rise[i] > thr && rise[i] >= rise[i - 1] && rise[i] >= rise[i + 1]) peaks.push(i);
   peaks.sort((a, b) => rise[b] - rise[a]);
   return peaks.map((i) => [i * hopMs, rise[i]]);
 }

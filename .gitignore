@@ -56,3 +56,9 @@ docs/design/see3d/5-reference-dads-compare.jpg
 docs/screenshots/fault.png
 docs/screenshots/session.png
 docs/screenshots/overview.png
+
+# HTML reports written by report.py / analyze.py (contain video frames)
+reports/
+
+# Local notes for Claude Code (not part of the submission; see CONTRIBUTING.md)
+CLAUDE.md

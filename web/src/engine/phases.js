@@ -3,22 +3,29 @@
 import { argmax, argmin, convolveSame } from "./numeric.js";
 import { handSignals } from "./signals.js";
 
-export const TOP_WIN = 15, TOP_EPS = 0.01, IMPACT_WIN = 11;
-export const GOLFDB_IMPACT_OFFSET = 3;   // TV slow-mo only; phone video uses the impact sound
-export const TAKEAWAY_FRAC = 0.15, STILL_WIN = 9;
+export const TOP_WIN = 15,
+  TOP_EPS = 0.01,
+  IMPACT_WIN = 11;
+export const GOLFDB_IMPACT_OFFSET = 3; // TV slow-mo only; phone video uses the impact sound
+export const TAKEAWAY_FRAC = 0.15,
+  STILL_WIN = 9;
 
 /** Deepest V: a low point with high hands both before it (top) and after it (finish). */
 export function findImpact(h) {
-  const before = [], after = new Array(h.length);
+  const before = [],
+    after = new Array(h.length);
   h.forEach((v, i) => before.push(i ? Math.max(before[i - 1], v) : v));
   for (let i = h.length - 1; i >= 0; i--) after[i] = i === h.length - 1 ? h[i] : Math.max(after[i + 1], h[i]);
   return argmax(h.map((v, i) => Math.min(before[i], after[i]) - v));
 }
 
 export function findTop(h, impact) {
-  const seg = h.slice(0, impact + 1), top = Math.max(...seg);
+  const seg = h.slice(0, impact + 1),
+    top = Math.max(...seg);
   let last = 0;
-  seg.forEach((v, i) => { if (v >= top - TOP_EPS) last = i; });
+  seg.forEach((v, i) => {
+    if (v >= top - TOP_EPS) last = i;
+  });
   return last;
 }
 

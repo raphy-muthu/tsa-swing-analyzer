@@ -5,6 +5,7 @@ ball), image y points DOWN. The trail side (right) faces the camera, so trail-si
 landmarks are the reliable ones. Lengths are in torso lengths (L, measured at address) so
 golfers of any size and any camera distance compare directly. Angles in degrees.
 """
+
 import numpy as np
 
 NOSE, L_SH, R_SH, R_EL, R_WR, L_WR = 0, 11, 12, 14, 16, 15
@@ -36,26 +37,27 @@ def knee_flex(p):
 def compute(px, ev):
     """ev: dict with address, top, impact frame numbers."""
     A, T, I = (px[ev[k]] for k in ("address", "top", "impact"))
-    sh = lambda p: _mid(p, L_SH, R_SH); hip = lambda p: _mid(p, L_HIP, R_HIP)
+    sh = lambda p: _mid(p, L_SH, R_SH)
+    hip = lambda p: _mid(p, L_HIP, R_HIP)
     L = float(np.linalg.norm(sh(A) - hip(A)))
     ank_x = (A[R_ANK, 0] + A[L_ANK, 0]) / 2
     toe_x = (A[R_TOE, 0] + A[L_TOE, 0]) / 2
     hands = lambda p: _mid(p, L_WR, R_WR)
     m = {
         # ---- setup posture (address)
-        "hip_bend":        spine_tilt(A),
-        "knee_bend":       knee_flex(A),
-        "hip_depth":       (ank_x - hip(A)[0]) / L,           # hips sitting back behind ankles
-        "chest_over_toes": (sh(A)[0] - toe_x) / L,            # + = shoulders out past toes
-        "hand_reach":      (hands(A)[0] - sh(A)[0]) / L,      # + = hands out in front of shoulders
-        "hand_height":     (hip(A)[1] - hands(A)[1]) / L,     # + = hands above hip level
+        "hip_bend": spine_tilt(A),
+        "knee_bend": knee_flex(A),
+        "hip_depth": (ank_x - hip(A)[0]) / L,  # hips sitting back behind ankles
+        "chest_over_toes": (sh(A)[0] - toe_x) / L,  # + = shoulders out past toes
+        "hand_reach": (hands(A)[0] - sh(A)[0]) / L,  # + = hands out in front of shoulders
+        "hand_height": (hip(A)[1] - hands(A)[1]) / L,  # + = hands above hip level
         # ---- dynamic (change from address)
-        "spine_change_top":    spine_tilt(T) - spine_tilt(A),   # - = standing up
+        "spine_change_top": spine_tilt(T) - spine_tilt(A),  # - = standing up
         "spine_change_impact": spine_tilt(I) - spine_tilt(A),
-        "head_rise_impact":    (A[NOSE, 1] - I[NOSE, 1]) / L,   # + = head moved up
+        "head_rise_impact": (A[NOSE, 1] - I[NOSE, 1]) / L,  # + = head moved up
         "head_toward_ball_impact": (I[NOSE, 0] - A[NOSE, 0]) / L,
-        "early_extension":     (hip(I)[0] - hip(A)[0]) / L,     # + = hips moved toward ball
-        "trail_elbow_top":     (T[R_SH, 1] - T[R_EL, 1]) / L,   # + = elbow above trail shoulder
-        "trail_knee_change_top": knee_flex(T) - knee_flex(A),   # - = trail knee straightening
+        "early_extension": (hip(I)[0] - hip(A)[0]) / L,  # + = hips moved toward ball
+        "trail_elbow_top": (T[R_SH, 1] - T[R_EL, 1]) / L,  # + = elbow above trail shoulder
+        "trail_knee_change_top": knee_flex(T) - knee_flex(A),  # - = trail knee straightening
     }
     return {k: round(float(v), 3) for k, v in m.items()}

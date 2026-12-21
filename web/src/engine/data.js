@@ -1,8 +1,24 @@
 // Port of the pose clean-up in swing/data.py: fill gaps, detect left-handers, mirror them.
 // px[frame][landmark] = [x, y] pixels; a landmark MediaPipe missed is [NaN, NaN] or null.
 
-export const SWAP = [[11, 12], [13, 14], [15, 16], [17, 18], [19, 20], [21, 22], [23, 24],
-  [25, 26], [27, 28], [29, 30], [31, 32], [1, 4], [2, 5], [3, 6], [7, 8], [9, 10]];
+export const SWAP = [
+  [11, 12],
+  [13, 14],
+  [15, 16],
+  [17, 18],
+  [19, 20],
+  [21, 22],
+  [23, 24],
+  [25, 26],
+  [27, 28],
+  [29, 30],
+  [31, 32],
+  [1, 4],
+  [2, 5],
+  [3, 6],
+  [7, 8],
+  [9, 10],
+];
 
 const num = (v) => (v == null ? NaN : v);
 
@@ -12,7 +28,8 @@ export const missingShare = (px) => px.filter((p) => Number.isNaN(num(p[0]?.[0])
 /** Linear interpolation over frames with no pose, per landmark coordinate (numpy.interp:
  *  frames before the first / after the last detection take that detection's value). */
 export function fillNans(px) {
-  const n = px.length, nl = px[0].length;
+  const n = px.length,
+    nl = px[0].length;
   const out = px.map((p) => p.map((q) => [num(q?.[0]), num(q?.[1])]));
   for (let l = 0; l < nl; l++) {
     for (let c = 0; c < 2; c++) {
@@ -23,7 +40,8 @@ export function fillNans(px) {
       for (let t = 0; t < n; t++) {
         if (!Number.isNaN(out[t][l][c])) continue;
         while (k < ok.length - 1 && ok[k + 1] < t) k++;
-        const a = ok[k], b = ok[Math.min(k + 1, ok.length - 1)];
+        const a = ok[k],
+          b = ok[Math.min(k + 1, ok.length - 1)];
         if (t <= ok[0]) out[t][l][c] = out[ok[0]][l][c];
         else if (t >= ok[ok.length - 1]) out[t][l][c] = out[ok[ok.length - 1]][l][c];
         else out[t][l][c] = out[a][l][c] + ((out[b][l][c] - out[a][l][c]) * (t - a)) / (b - a);

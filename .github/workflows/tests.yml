@@ -1,4 +1,4 @@
-# Runs the unit and API tests (python -m pytest) on every push and pull request.
+# Checks every push and pull request: Python lint + unit/API tests, and web lint + engine tests + build.
 # The end-to-end suite (tests/e2e.py) needs real video and ~15 minutes, so it runs locally.
 name: tests
 
@@ -6,16 +6,16 @@ on:
   push:
   pull_request:
 
-# Read-only token: the tests never need to write to the repository.
+# Read-only token: the checks never need to write to the repository.
 permissions:
   contents: read
 
 jobs:
-  pytest:
+  python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -23,4 +23,31 @@ jobs:
       - name: System libraries for OpenCV
         run: sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q
+      - name: Lint
+        run: ruff check .
+      - name: Format
+        run: ruff format --check .
+      - name: Unit and API tests
+        run: python -m pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Format
+        run: npm run format:check
+      - name: Engine parity tests
+        run: npm test
+      - name: Build
+        run: npm run build

@@ -1,9 +1,11 @@
 """Phone-clip input: pose with real timestamps, audio track, impact from sound."""
+
 import subprocess
+
 import cv2
 import numpy as np
 
-SPEED_OF_SOUND = 343.0   # m/s
+SPEED_OF_SOUND = 343.0  # m/s
 
 
 def run_pose(path, model_path, stride=2, window_ms=None):
@@ -15,8 +17,10 @@ def run_pose(path, model_path, stride=2, window_ms=None):
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions
     from mediapipe.tasks.python.vision import PoseLandmarker, PoseLandmarkerOptions, RunningMode
-    opts = PoseLandmarkerOptions(base_options=BaseOptions(model_asset_path=model_path),
-                                 running_mode=RunningMode.VIDEO, num_poses=1)
+
+    opts = PoseLandmarkerOptions(
+        base_options=BaseOptions(model_asset_path=model_path), running_mode=RunningMode.VIDEO, num_poses=1
+    )
     cap = cv2.VideoCapture(str(path))
     W, H = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = cap.get(cv2.CAP_PROP_FPS) or 240.0
@@ -29,20 +33,25 @@ def run_pose(path, model_path, stride=2, window_ms=None):
             if not ok:
                 break
             t = cap.get(cv2.CAP_PROP_POS_MSEC)
-            t = t if t > 0 or i == 0 else i * 1000.0 / fps     # some containers report 0
+            t = t if t > 0 or i == 0 else i * 1000.0 / fps  # some containers report 0
             inside = window_ms is None or window_ms[0] <= t <= window_ms[1]
             if window_ms is not None and t > window_ms[1]:
                 break
             if i % stride == 0 and inside:
-                ms = max(int(round(t)), last_ms + 1); last_ms = ms   # MediaPipe needs increasing ms
-                res = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB,
-                                                   data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), ms)
+                ms = max(int(round(t)), last_ms + 1)
+                last_ms = ms  # MediaPipe needs increasing ms
+                res = lm.detect_for_video(
+                    mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), ms
+                )
                 if res.pose_landmarks:
                     p = res.pose_landmarks[0]
-                    px.append([[l.x * W, l.y * H, l.z * W] for l in p]); vis.append([l.visibility for l in p])
+                    px.append([[l.x * W, l.y * H, l.z * W] for l in p])
+                    vis.append([l.visibility for l in p])
                 else:
-                    px.append(np.full((33, 3), np.nan)); vis.append(np.zeros(33))
-                idx.append(i); ts.append(t)
+                    px.append(np.full((33, 3), np.nan))
+                    vis.append(np.zeros(33))
+                idx.append(i)
+                ts.append(t)
             i += 1
     cap.release()
     return np.array(px, float), np.array(vis, float), np.array(idx), np.array(ts, float), (W, H), fps
@@ -51,8 +60,22 @@ def run_pose(path, model_path, stride=2, window_ms=None):
 def read_audio(path, sr=48000):
     """Mono audio as float array, or None if the clip has no audio track."""
     import imageio_ffmpeg
-    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-i", str(path), "-vn", "-ac", "1",
-           "-ar", str(sr), "-f", "s16le", "-"]
+
+    cmd = [
+        imageio_ffmpeg.get_ffmpeg_exe(),
+        "-v",
+        "error",
+        "-i",
+        str(path),
+        "-vn",
+        "-ac",
+        "1",
+        "-ar",
+        str(sr),
+        "-f",
+        "s16le",
+        "-",
+    ]
     r = subprocess.run(cmd, capture_output=True)
     if r.returncode != 0 or len(r.stdout) < sr // 10:
         return None
@@ -70,7 +93,9 @@ def onsets(audio, sr=48000, hop_ms=1.0):
     env = np.sqrt((hp[: n * hop].reshape(n, hop) ** 2).mean(1))
     rise = np.maximum(0, np.diff(env, prepend=env[:1]))
     thr = np.median(rise) + 8 * (np.percentile(rise, 90) - np.median(rise) + 1e-9)
-    peaks = [i for i in range(1, n - 1) if rise[i] > thr and rise[i] >= rise[i - 1] and rise[i] >= rise[i + 1]]
+    peaks = [
+        i for i in range(1, n - 1) if rise[i] > thr and rise[i] >= rise[i - 1] and rise[i] >= rise[i + 1]
+    ]
     peaks = sorted(peaks, key=lambda i: -rise[i])
     return [(i * hop_ms, float(rise[i])) for i in peaks]
 

@@ -1,0 +1,12 @@
+Copyright (c) 2026 Troy Stevenson and Raphael Muthu. All rights reserved.
+
+This repository is public so that judges of the Technology Student Association (TSA)
+Software Development event can read, build and run it for judging.
+
+No other permission is given. You may not copy, change, distribute or use this code,
+in whole or in part, without written permission from the copyright holders.
+
+Third-party parts keep their own licenses:
+- golfdb/ (git submodule): GolfDB, by McNally et al., under its own license.
+- web/node_modules and Python packages: under their own licenses.
+- MediaPipe pose models (downloaded at first run): Google, Apache License 2.0.
