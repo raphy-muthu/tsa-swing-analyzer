@@ -107,13 +107,28 @@ python -m tools.reference.eval_phases            # phase accuracy against GolfDB
 
 ## In-browser engine (work in progress)
 
-`web/src/engine/` is a JavaScript port of signals, phases, audio impact, data clean-up, metrics,
-scoring and the clip-timing checks. `analyzePose()` matches the part of `pipeline.analyze_clip` after
-pose. The Python engine is the reference.
+`web/src/engine/` is a JavaScript port of the Python engine. The Python engine is the reference.
 
+| JS file | Python it matches |
+|---|---|
+| `signals.js`, `phases.js`, `audio.js`, `data.js`, `metrics.js`, `scoring.js` | the matching `swing/*.py` files |
+| `analyze.js` | `pipeline.analyze_clip` after pose (`analyzePose()`), plus the clip-timing checks |
+| `practice.js` | `swing/practice.py` (ladders, start rung, pass rule) and `content.coach` |
+| `range.js` | `swing/range.py` (focus, session plan, check-swing adapt, summary) |
+| `practice-data.json` | the drills and coaching text, exported from `practice.py`, `content.py` and `range.py` |
+| `../local/server.js` | the API routes (`routes/*.py`), answered in the browser |
+| `../local/video.js` | `pipeline.analyze_clip` with `fast=True`: pose on each frame, then the phase photos |
+| `../local/store.js` | the `sessions/` folder: IndexedDB in the browser, memory in tests |
+
+`web/src/api.js` sends each call to the Mac server when one answers, and to the browser engine when
+none does. Add `?engine=browser` or `?engine=server` to the address to choose; `?engine=auto` resets.
+In the browser there is no 3D view and no swing-plane or style matching yet.
+
+- Edit drills and text in the Python files only, then run `python tools/export_practice_data.py`.
+  `tests/test_export.py` fails if you forget.
 - `python tools/make_fixtures.py` writes `web/src/engine/__fixtures__/` from the Python engine.
-- `cd web && npm test` checks that the JavaScript gives the same numbers.
-- Run `make_fixtures.py` again after any change to the Python engine.
+- `cd web && npm test` checks that the JavaScript gives the same results.
+- Run both tools again after any change to the Python engine.
 
 ## Test
 

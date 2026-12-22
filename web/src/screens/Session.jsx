@@ -11,16 +11,7 @@ const KIND = { range: "Range session", analysis: "Swing analysis", full: "Full a
 const LIST_TITLE = { setup: "AT SETUP", top: "AT THE TOP", impact: "AT IMPACT" };
 
 export default function Session({ name, phase: phase0 }) {
-  const r = useLoad(
-    () =>
-      Promise.all([
-        api.session(name),
-        fetch("/api/history")
-          .then((x) => x.json())
-          .catch(() => null),
-      ]),
-    [name],
-  );
+  const r = useLoad(() => Promise.all([api.session(name), api.history().catch(() => null)]), [name]);
   const [s, hist] = r.data || [];
   const [picked, setPicked] = useState(null);
   const head = (sub) => (

@@ -118,3 +118,136 @@ dump(
         "sound_delay_3_5": video.sound_delay_ms(3.5),
     },
 )
+
+# ---- practice ladders and range sessions (swing/practice.py, swing/range.py)
+from swing import practice as P  # noqa: E402
+from swing import range as RG  # noqa: E402
+
+RANGES = json.load(open(os.path.join(ROOT, "data", "ranges.json")))
+
+
+def compact(plan):
+    """A plan without the drill text (practice-data.json has that): what the parity test compares."""
+    return {
+        **{k: v for k, v in plan.items() if k != "blocks"},
+        "blocks": [
+            {
+                **{k: v for k, v in b.items() if k != "steps"},
+                "steps": [(s["id"], s["name"]) for s in b["steps"]],
+            }
+            for b in plan["blocks"]
+        ],
+    }
+
+
+def fake_metrics(rng, n_off):
+    """13 measurements: most near the tour median, n_off of them pushed outside the pro range."""
+    keys = [k for k in scoring.METRICS if k in m]
+    vals = {k: RANGES[k]["p50"] + rng.normal(scale=0.3) * (RANGES[k]["p85"] - RANGES[k]["p15"]) for k in keys}
+    for k in rng.choice(keys, size=n_off, replace=False):
+        r = RANGES[k]
+        width = r["p97_5"] - r["p2_5"]
+        vals[k] = (r["p97_5"] if rng.random() < 0.5 else r["p2_5"]) + rng.choice(
+            [-1, 1]
+        ) * rng.random() * width
+    return {k: float(v) for k, v in vals.items()}
+
+
+rngf = np.random.default_rng(11)
+focus_cases = []
+for i in range(40):
+    swings = [fake_metrics(rngf, int(rngf.integers(0, 4))) for _ in range(int(rngf.integers(1, 3)))]
+    med = {k: float(np.median([s[k] for s in swings])) for k in swings[0]}
+    sess, per = scoring.score(med), [scoring.score(s) for s in swings]
+    f, reason, warn = RG.choose_focus(sess, per)
+    fam = list(P.FAMILIES)[i % len(P.FAMILIES)]
+    fm = P.FAMILIES[fam]["metrics"]
+    pick = fm[i % len(fm)] if i % 3 else None
+    focus_cases.append(
+        {
+            "session": med,
+            "swings": swings,
+            "choose": [f, reason, warn],
+            "family": fam,
+            "metric": pick,
+            "focus_for": list(RG.focus_for(sess, fam, pick)),
+        }
+    )
+
+buckets = ["small", "medium", "large", 10, 37, 123, 200]
+plans = []
+foci = [None] + [
+    {
+        "metric": k,
+        "label": RG.label(k),
+        "urgency": u,
+        "issue": "x",
+        "family": P.FAMILY_OF[k],
+        "side": side,
+        "style_note": None,
+    }
+    for k in P.FAMILY_OF
+    for side in (-1, 1)
+    for u in (4, 7)
+]
+for i, f in enumerate(foci):
+    bucket, rung = buckets[i % len(buckets)], [None, 1, 2, 3, 4][i % 5]
+    plan = RG.build(f, bucket, rung)
+    case = {"focus": f, "bucket": bucket, "ladder_rung": rung, "plan": compact(plan)}
+    if f:
+        cu = [2, 4, 5, 8][i % 4]
+        after = RG.build(f, bucket, rung)
+        check = RG.adapt(after, cu)
+        prog = [
+            {"done": j % 3 != 2, "hits": (j * 3) % 7, "misses": (j * 5) % 4 if j % 2 else 0, "feel": None}
+            for j in range(len(after["blocks"]))
+        ]
+        case.update(
+            check_urgency=cu,
+            adapt=check,
+            adapted=compact(after),
+            progress=prog,
+            summary=RG.summarize(after, prog, check),
+        )
+    plans.append(case)
+
+dump(
+    "range_sessions.json",
+    {
+        "note": "swing/range.py and swing/practice.py outputs for the JS port (range.js, practice.js).",
+        "split": [
+            [t, w, RG._split(t, w)]
+            for t in range(9, 200, 7)
+            for w in ([0.15, 0.30, 0.25, 0.30], [0.12, 0.28, 0.22, 0.20, 0.18])
+        ],
+        "plans": plans,
+        "full_plan": RG.build(foci[5], "medium", None),
+        "focus_cases": focus_cases,
+        "ladders": {
+            f"{fam}|{k}|{side}": {r: [d["id"] for d in ds] for r, ds in P.ladder(fam, k, side).items()}
+            for fam, d in P.FAMILIES.items()
+            for k in d["metrics"] + [None]
+            for side in (-1, 0, 1)
+        },
+        "passed": [[c, s, P.passed(c, s)] for c in range(1, 11) for s in range(1, 11)],
+    },
+)
+
+# ---- the drill library as the Python server sends it (routes/drills.py), for local/server.js.
+# Uses an empty sessions folder, so the answers don't depend on whose swings are on this computer.
+# Diagram paths are only attached when web/dist has them: run `cd web && npm run build` first.
+import tempfile  # noqa: E402
+
+os.environ["SWING_SESSIONS"] = tempfile.mkdtemp()
+from routes import drills as DR  # noqa: E402
+
+dump(
+    "api_drills.json",
+    {
+        "note": "routes/drills.py answers with no sessions yet, for the browser server (local/server.js).",
+        "drills": DR.drills(),
+        "drill": {
+            i: DR.drill_detail(i) for i in ("setup-reps", "post-up-at-impact", "new-target-every-ball")
+        },
+    },
+)

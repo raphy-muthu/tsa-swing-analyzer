@@ -5,3 +5,4 @@ node_modules
 src/engine/__fixtures__
 package-lock.json
 src/rig.js
+src/engine/practice-data.json
