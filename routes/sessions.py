@@ -124,15 +124,42 @@ def swing(name: str, clip: str):
     if r is None:
         raise HTTPException(404)
     r["ranges"] = ranges_for(r)
+    r["has_video"] = bool(swing_video(name, clip, r))
+    r["has_3d"] = bool(swing_3d_path(name, clip))
     return r
 
 
-@router.get("/api/sessions/{name}/3d")
-def swing_3d(name: str):
-    """The 3D stick figure of a session's most typical swing."""
-    p = find_3d(name)
+def swing_video(name, clip, r=None):
+    """Path of the video a swing was filmed on, or None (reused swings and deleted clips have none)."""
+    r = r or read_json(os.path.join(sdir(name), "results", os.path.basename(clip) + ".json")) or {}
+    p = os.path.join(sdir(name), "clips", os.path.basename(r.get("clip") or ""))
+    return p if os.path.isfile(p) else None
+
+
+def swing_3d_path(name, clip):
+    """Path of one swing's 3D stick figure (analyze.py, swing/world.py), or None."""
+    p = os.path.join(sdir(name), "results", os.path.basename(clip) + "_3d.json")
+    return p if os.path.isfile(p) else None
+
+
+@router.get("/api/sessions/{name}/swings/{clip}/video")
+def video(name: str, clip: str):
+    """The swing's own video, for the replay on the Analysis tab. Answers range requests, so the
+    phone can jump around in it. An iPhone .mov holds the same tracks as an .mp4, and some browsers
+    only play it when it is called one."""
+    p = swing_video(name, clip)
     if not p:
-        raise HTTPException(404, "No 3D for this session. Analyze it again to make one.")
+        raise HTTPException(404, "No video saved for this swing")
+    webm = p.lower().endswith(".webm")
+    return FileResponse(p, media_type="video/webm" if webm else "video/mp4")
+
+
+@router.get("/api/sessions/{name}/swings/{clip}/3d")
+def swing_3d_one(name: str, clip: str):
+    """The 3D stick figure of one swing."""
+    p = swing_3d_path(name, clip)
+    if not p:
+        raise HTTPException(404, "No 3D for this swing. Analyze it again to make one.")
     return FileResponse(p, media_type="application/json")
 
 

@@ -2,6 +2,7 @@
 pose model: these run in about a second). The end-to-end suite (tests/e2e.py) covers real swings."""
 
 import importlib
+import json
 import os
 import sys
 import tempfile
@@ -104,3 +105,32 @@ def test_removed_endpoints_are_gone(client):
     """Old endpoints that were taken out return 404."""
     assert client.get("/api/practice").status_code == 404
     assert client.get("/api/checkins/1").status_code == 404
+
+
+def test_swing_video_and_3d(client):
+    """A swing's video is served in parts (phones need that to jump around in it), its 3D by swing, and
+    neither can reach a file outside the session."""
+    from routes.common import SESSIONS
+
+    d = os.path.join(SESSIONS, "2026-12-22_replay")
+    for sub in ("clips", "results"):
+        os.makedirs(os.path.join(d, sub))
+    with open(os.path.join(d, "clips", "swing.mov"), "wb") as f:
+        f.write(b"0123456789")
+    metrics = [{"key": k, "value": 0.0} for k in ("hip_bend", "trail_elbow_top", "early_extension")]
+    for clip, video in [("swing", "swing.mov"), ("gone", "gone.mov"), ("sneaky", "../../../secret.mov")]:
+        with open(os.path.join(d, "results", clip + ".json"), "w") as f:
+            json.dump({"clip": video, "score": {"metrics": metrics}}, f)
+    with open(os.path.join(d, "results", "swing_3d.json"), "w") as f:
+        json.dump({"frames": []}, f)
+
+    base = "/api/sessions/2026-12-22_replay/swings"
+    swing = client.get(f"{base}/swing").json()
+    assert swing["has_video"] and swing["has_3d"]
+    r = client.get(f"{base}/swing/video", headers={"Range": "bytes=2-4"})
+    assert (r.status_code, r.content, r.headers["content-type"]) == (206, b"234", "video/mp4")
+    assert client.get(f"{base}/swing/3d").json() == {"frames": []}
+    for clip in ("gone", "sneaky", "nothing"):
+        assert client.get(f"{base}/{clip}/video").status_code == 404
+        assert client.get(f"{base}/{clip}/3d").status_code == 404
+    assert client.get(f"{base}/gone").json()["has_video"] is False

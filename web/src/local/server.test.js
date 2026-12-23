@@ -199,3 +199,13 @@ test("3D answers with a clear message in the browser", async () => {
   await assert.rejects(S.swing3d("x"), /Mac version/);
   assert.ok((await S.proPose()).address);
 });
+
+test("a swing's video is kept for the replay, and only the newest six are", async () => {
+  const name = await film([clip("a.mov")]);
+  assert.equal((await S.swing(name, "a")).has_video, true);
+  assert.equal(await (await S.videoBlob(name, "a")).text(), "video");
+  for (let i = 0; i < 6; i++) await film([clip("b.mov")]);
+  assert.equal((await S.store.keys("videos")).length, 6);
+  assert.equal((await S.swing(name, "a")).has_video, false);
+  await assert.rejects(S.videoBlob(name, "a"), (e) => e instanceof HttpError && e.status === 404);
+});

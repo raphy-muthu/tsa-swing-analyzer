@@ -67,7 +67,7 @@ export default function Session({ name, phase: phase0 }) {
         data={s}
         phase={phase}
         metric={top?.key}
-        link={s.has_3d ? `#/see3d/${encodeURIComponent(name)}?metric=${top?.key || ""}` : undefined}
+        link={`#/analysis/${encodeURIComponent(name)}?metric=${top?.key || ""}`}
       />
       <section className="d-section g8">
         <h3 className="d-eyebrow">{LIST_TITLE[phase]}</h3>

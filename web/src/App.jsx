@@ -1,5 +1,5 @@
-// The app shell: reads the #/ route, picks the screen, draws the tab bar (Progress / Range /
-// Drills), and shows a "New version ready" bar when the server's API version doesn't match.
+// The app shell: reads the #/ route, picks the screen, draws the tab bar (Progress / Analysis /
+// Range / Drills), and shows a "New version ready" bar when the server's API version doesn't match.
 import { useEffect, useState } from "react";
 import "./daylight.css";
 import Progress from "./screens/Progress.jsx";
@@ -10,10 +10,11 @@ import Range, { StandaloneDo } from "./screens/Range.jsx";
 import Session from "./screens/Session.jsx";
 import LiveCheck from "./screens/LiveCheck.jsx";
 import Drills, { DrillDetail } from "./screens/Drills.jsx";
-import See3D from "./screens/See3D.jsx";
+import Analysis from "./screens/Analysis.jsx";
 
 // Hash routes: #/  #/history  #/welcome (opens the tour)  #/range  #/drills[/<family>]  #/drill/<id>  #/do/<id>
-// #/s/<session>  #/see3d/<session>  #/live?metric=<key>
+// #/s/<session>  #/analysis[/<session>[/<clip>]]?metric=<key>&view=3d  #/live?metric=<key>
+// (#/see3d/<session>, the old 3D screen, opens Analysis on its 3D view)
 function parse() {
   const raw = window.location.hash.replace(/^#/, "") || "/";
   const [path, query = ""] = raw.split("?");
@@ -43,6 +44,16 @@ export const go = (...parts) => {
 const TABS = [
   { key: "", label: "Progress", icon: <path d="M4 20h16M7 17v-5M12 17V7M17 17v-8" /> },
   {
+    key: "analysis",
+    label: "Analysis",
+    icon: (
+      <>
+        <rect x="3.5" y="5" width="17" height="14" rx="3" />
+        <path d="M10 9v6l5-3z" />
+      </>
+    ),
+  },
+  {
     key: "range",
     label: "Range",
     icon: (
@@ -56,7 +67,7 @@ const TABS = [
 ];
 
 // Must match API_VERSION in server.py. A mismatch means the server was started before an update.
-const API_VERSION = 16;
+const API_VERSION = 17;
 
 function useServerCheck() {
   const [stale, setStale] = useState(false);
@@ -91,7 +102,7 @@ export function TabBar({ tab }) {
 
 export default function App() {
   const {
-    parts: [a, b],
+    parts: [a, b, c],
     query,
   } = useRoute();
   const stale = useServerCheck();
@@ -108,8 +119,11 @@ export default function App() {
   if (a === "welcome" || !a) screen = <Progress />;
   else if (a === "history") screen = <History />;
   else if (a === "s" && b) screen = <Session name={b} phase={query.get("phase")} />;
-  else if (a === "see3d" && b) screen = <See3D session={b} metric={query.get("metric")} />;
-  else if (a === "range") {
+  else if (a === "analysis" || a === "see3d") {
+    const view = a === "see3d" ? "3d" : query.get("view");
+    screen = <Analysis key={`${b}/${c}`} session={b} clip={c} metric={query.get("metric")} view={view} />;
+    tab = "analysis";
+  } else if (a === "range") {
     screen = <Range tabBar={<TabBar tab="range" />} />;
     bar = false;
   } // Range shows the bar itself

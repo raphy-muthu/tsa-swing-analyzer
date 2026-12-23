@@ -92,7 +92,7 @@ const LAYERS = [
 
 // session: a session name, or data: {name, images, keypoints, crops} already in hand.
 // phase: setup | top | impact (or from the metric). toggles: show the layer buttons. legend: the
-// small legend instead. link: a href for "3D ›".
+// small legend instead. link: a href for "Replay ›" (the Analysis tab).
 export default function Photo({
   session,
   data,
@@ -189,7 +189,7 @@ export default function Photo({
           </div>
           {link && (
             <a className="d-link" href={link} style={{ flex: "none", alignSelf: "auto" }}>
-              3D ›
+              Replay ›
             </a>
           )}
         </div>

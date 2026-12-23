@@ -14,8 +14,9 @@ import { adapt, ballsIn, BUCKETS, build, chooseFocus, focusFor, summarize } from
 import { METRICS, roundScore, score, urgencyRaw } from "../engine/scoring.js";
 
 /** Must match API_VERSION in routes/common.py and web/src/App.jsx. */
-export const API_VERSION = 16;
+export const API_VERSION = 17;
 const NO_3D = "3D needs the Mac version of Swing Analyzer for now.";
+const KEEP_VIDEOS = 6; // slow-motion clips are big, so the browser only keeps the newest ones
 
 /** An error with an HTTP-style status; api.js shows its message like the server's "detail". */
 export class HttpError extends Error {
@@ -131,6 +132,20 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
     return names;
   }
 
+  /** Keep a swing's video for the replay. A full disk loses the replay, never the analysis. */
+  async function saveVideo(session, clip, file) {
+    try {
+      const old = [];
+      for (const key of await store.keys("videos")) old.push([key, (await store.get("videos", key)).at]);
+      old.sort((a, b) => b[1] - a[1]);
+      for (const [key] of old.slice(KEEP_VIDEOS - 1)) await store.del("videos", key);
+      const at = Math.max(clock().getTime(), (old[0]?.[1] ?? 0) + 1);
+      await store.put("videos", `${session}/${clip}`, { blob: file, at });
+    } catch {
+      /* out of space: the Analysis tab says there is no video */
+    }
+  }
+
   function validBucket(bucket) {
     try {
       ballsIn(bucket);
@@ -165,6 +180,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
           Object.entries(P.JOINT).map(([m, j]) => [m, r.lefty ? swapSide(j) : j]),
         );
         await store.put("results", `${name}/${base}`, r);
+        await saveVideo(name, base, file);
       }
       results.push(r);
       job.done = k;
@@ -502,7 +518,14 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
     async swing(name, clip) {
       const r = rescore(await store.get("results", `${name}/${clip}`));
       if (!r) throw new HttpError(404, "Swing not found");
-      return { ...r, ranges };
+      const has_video = !!(await store.get("videos", `${name}/${clip}`));
+      return { ...r, ranges, has_video, has_3d: false };
+    },
+
+    videoBlob: async (name, clip) => {
+      const v = await store.get("videos", `${name}/${clip}`);
+      if (!v) throw new HttpError(404, "No video saved for this swing");
+      return v.blob;
     },
 
     async swings() {

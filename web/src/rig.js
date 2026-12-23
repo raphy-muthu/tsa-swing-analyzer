@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-// Three.js stage, stick-figure rig and swing-clock helpers for See it in 3D (screens/See3D.jsx).
+// Three.js stage, stick-figure rig and swing-clock helpers for the 3D view (screens/analysis/Swing3D.jsx).
 // Swing data: the engine's 3D doc (swing/world.py) and the pro reference (build_pro3d.py).
 
 export const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24],

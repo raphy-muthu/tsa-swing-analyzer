@@ -45,7 +45,7 @@ export default function Drills({ family, metric }) {
     );
   const fam = family && r.data.families.find((f) => f.key === family);
   return fam ? (
-    <Family key={fam.key} f={fam} metric={metric} session={r.data.session} has3d={r.data.has_3d} />
+    <Family key={fam.key} f={fam} metric={metric} session={r.data.session} />
   ) : (
     <Library families={r.data.families} />
   );
@@ -142,7 +142,7 @@ function Library({ families }) {
 }
 
 // ---------------------------------------------------------------- Fault page
-function Family({ f, metric, session, has3d }) {
+function Family({ f, metric, session }) {
   const initial = f.metrics.find((m) => m.key === metric) || topMetric(f);
   const [sel, setSel] = useState(initial.key);
   const [others, setOthers] = useState(false);
@@ -233,7 +233,7 @@ function Family({ f, metric, session, has3d }) {
             key={sel}
             session={session}
             metric={sel}
-            link={has3d ? `#/see3d/${encodeURIComponent(session)}?metric=${sel}` : undefined}
+            link={`#/analysis/${encodeURIComponent(session)}?metric=${sel}`}
           />
         )}
         {shown.style_note && <p className="d-fine">{shown.style_note}</p>}

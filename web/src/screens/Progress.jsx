@@ -74,15 +74,13 @@ export default function Progress() {
             <a className="d-btn h52" href="#/range" data-tour="practice">
               Start a range session
             </a>
-            {L.has_3d && (
-              <a
-                className="d-link"
-                style={{ margin: "-6px 0 -10px", minHeight: 40 }}
-                href={`#/see3d/${encodeURIComponent(L.name)}?metric=${ff.key}`}
-              >
-                See it in 3D ›
-              </a>
-            )}
+            <a
+              className="d-link"
+              style={{ margin: "-6px 0 -10px", minHeight: 40 }}
+              href={`#/analysis/${encodeURIComponent(L.name)}?metric=${ff.key}`}
+            >
+              See it in your swing ›
+            </a>
           </>
         ) : (
           <>

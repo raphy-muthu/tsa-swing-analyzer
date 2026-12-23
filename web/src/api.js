@@ -162,8 +162,13 @@ export const api = {
     (S, id) => S.pro3d(id),
   ),
   swing3d: call(
-    (name) => get(`/api/sessions/${enc(name)}/3d`),
-    (S, name) => S.swing3d(name),
+    (name, clip) => get(`/api/sessions/${enc(name)}/swings/${enc(clip)}/3d`),
+    (S, name, clip) => S.swing3d(name, clip),
+  ),
+  /** URL of a swing's video. In the browser it is a blob: URL, which the caller must revoke. */
+  videoUrl: call(
+    async (name, clip) => `/api/sessions/${enc(name)}/swings/${enc(clip)}/video`,
+    async (S, name, clip) => URL.createObjectURL(await S.videoBlob(name, clip)),
   ),
   drill: call(
     (id) => get(`/api/drills/${enc(id)}`),

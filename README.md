@@ -122,10 +122,10 @@ server.py         web server: serves the app, mounts the API routes
 routes/           API endpoints: sessions, drills, range, models, common helpers
 web/src/          the phone app (React + Vite)
   App.jsx           routes and tab bar
-  screens/          Progress, Range, Drills, Session, History, See3D, SwingCam, LiveCheck
+  screens/          Progress, Range, Drills, Session, History, Analysis, SwingCam, LiveCheck
   kit.jsx           shared components
   photo.jsx         "you vs. a typical pro" photo overlay
-  rig.js            3D stage and stick figure for See it in 3D (three.js)
+  rig.js            3D stage and stick figure for the Analysis tab's 3D view (three.js)
   livemetrics.js    the metrics, ported to JavaScript for the live camera check
 data/             tour ranges and the median pro pose (reference data)
 tools/reference/   rebuild the reference data from GolfDB (see CONTRIBUTING.md)

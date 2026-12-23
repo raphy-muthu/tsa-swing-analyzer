@@ -6,9 +6,10 @@
 //   results   "<session>/<clip>" -> one swing's result (results/<clip>.json)
 //   ranges    session name -> range session state (range.json)
 //   images    "<session>/<file>" -> phase photo (JPEG Blob)
+//   videos    "<session>/<clip>" -> {blob, at}: the swing's video, for the replay (newest ones only)
 //   kv        "history" -> [history rows], "practice" -> {seen_drills, range_ladders}
 
-export const TABLES = ["sessions", "results", "ranges", "images", "kv"];
+export const TABLES = ["sessions", "results", "ranges", "images", "videos", "kv"];
 
 /**
  * @typedef {object} Store
@@ -21,7 +22,7 @@ export const TABLES = ["sessions", "results", "ranges", "images", "kv"];
 /** A store kept in memory (tests, and browsers that refuse IndexedDB). Values are copied in and out. */
 export function memoryStore() {
   const t = Object.fromEntries(TABLES.map((n) => [n, new Map()]));
-  const copy = (v) => (v === undefined || v instanceof Blob ? v : structuredClone(v));
+  const copy = (v) => (v === undefined || v instanceof Blob || v?.blob ? v : structuredClone(v));
   return {
     kind: "memory",
     get: async (table, key) => copy(t[table].get(key)),
@@ -34,9 +35,15 @@ export function memoryStore() {
 /** A store in the browser's IndexedDB (kept between visits). */
 export function idbStore(name = "swing-analyzer") {
   const opened = new Promise((resolve, reject) => {
-    const req = indexedDB.open(name, 1);
-    req.onupgradeneeded = () => TABLES.forEach((n) => req.result.createObjectStore(n));
-    req.onsuccess = () => resolve(req.result);
+    const req = indexedDB.open(name, 2); // 2 added "videos"
+    req.onupgradeneeded = () =>
+      TABLES.filter((n) => !req.result.objectStoreNames.contains(n)).forEach((n) =>
+        req.result.createObjectStore(n),
+      );
+    req.onsuccess = () => {
+      req.result.onversionchange = () => req.result.close(); // let a newer page upgrade the tables
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
   });
   const run = (table, mode, fn) =>
