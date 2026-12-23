@@ -21,7 +21,19 @@ and the address frame has the same posture 90% of the time.
 
 **Impact by sound on phone video.** GolfDB's slow-motion TV footage has no reliable sound, so
 there the hands' low point (+3 frames) is used. Phone video has the click of the ball, which is
-exact. Range mode finds impact by sound first and runs pose only around it (about 30 s a swing).
+exact. Range mode finds impact by sound first and runs pose only around it.
+
+**One pose pass.** The pose model is nearly all of the analysis time and it gives the 2D points and the 3D
+body together, so one pass feeds both the scores and the 3D view. It uses one processor core, so two
+swings are read at the same time. On an M2 Mac: about 32 s for one swing, 44 s for two.
+
+**Every frame only where it's fast.** In range mode, 120 and 240 fps clips read every other frame, then
+every frame of the downswing (half a second before the impact sound). On 36 tour swings, 99% of scores stayed within 1
+of reading everything, and the overall score always did. The top fault matched on 81%; the rest were near ties
+(moving the key frames by one frame changes about as many).
+
+**Not the GPU.** It tracks about 9 times faster, but on 110 tour swings it changed the top fault on 45%, even with
+the pro ranges rebuilt to match, and twice it put the body in the wrong place at a scored position.
 
 **Sizes in torso lengths.** Every distance is divided by the shoulder-to-hip length, so a tall
 golfer far from the camera and a short golfer close to it compare directly.

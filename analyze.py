@@ -18,6 +18,7 @@ import glob
 import json
 import os
 import re
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
 
@@ -67,6 +68,119 @@ def representative(results, med, ranges):
     return min(results, key=dist)
 
 
+def analyze_one(k, clip, sdir, a, offset, R):
+    """One swing, start to finish: pose, phases, metrics, 3D, photos and its own files. Returns the result
+    (with "error" when the swing can't be measured). Runs in its own process when there are several."""
+    name = os.path.basename(sdir)
+    base = os.path.splitext(os.path.basename(clip))[0]
+    try:
+        r = pipeline.analyze_clip(
+            clip,
+            a.model,
+            offset,
+            a.distance,
+            a.stride,
+            cache=os.path.join(sdir, "results", f"{base}_pose_s{{stride}}{'_fast' if a.fast else ''}.npz"),
+            fast=a.fast,
+        )
+    except Exception as ex:  # unreadable clip: skip it, keep the session going
+        if isinstance(ex, FileNotFoundError) and "landmarker" in str(ex):
+            raise SystemExit(
+                "pose model missing: download pose_landmarker_heavy.task (see tools/reference/run_step1.sh)"
+            ) from None
+        r = {"clip": clip, "error": "couldn't read this clip"}
+    r["swing_no"] = k
+    r["clip_base"] = base
+    if "error" in r:
+        return r
+    if not a.no_3d:  # 3D stick figure + the pros who swing like you; optional, never fatal
+        try:
+            doc = world.export(clip, r, r["_px"], a.model)
+            if doc:
+                json.dump(
+                    doc,
+                    open(os.path.join(sdir, "results", f"{base}_3d.json"), "w"),
+                    separators=(",", ":"),
+                )
+                r["match"] = style.match(doc)
+                if r["match"]:  # score against the tour ranges re-centred on those pros
+                    r["score"] = scoring.score(r["metrics"], style.shifted(R, r["match"]))
+                    print(f"  swings like: {', '.join(p['player'] for p in r['match']['pros'])}")
+        except Exception as ex:
+            print(f"  3D skipped: {ex}")
+    imgs, r["images"], r["keypoints"], r["crops"] = {}, {}, {}, {}
+    for ph, _, fk in report.PHASES:
+        jpg, kp, imgs[ph], box = pipeline.frame_assets(clip, r["event_frames"][fk], r["_px"][r["events"][fk]])
+        if jpg:
+            fn = f"{base}_{ph}.jpg"
+            r["images"][ph] = fn
+            r["keypoints"][ph] = kp
+            r["crops"][ph] = box
+            open(os.path.join(sdir, "images", fn), "wb").write(jpg)
+    # the two swing-plane checkpoints (hands at hip height going back / coming down), for the plane overlay
+    for way in ("back", "down"):
+        pk = (r.get("plane") or {}).get(way)
+        if pk:
+            j = int(np.argmin(np.abs(np.asarray(r["_idx"]) - pk["f"])))
+            jpg, kp, _img, box = pipeline.frame_assets(clip, pk["f"], r["_px"][j])
+            if jpg:
+                fn = f"{base}_plane_{way}.jpg"
+                ph = f"plane_{way}"
+                r["images"][ph] = fn
+                r["keypoints"][ph] = kp
+                r["crops"][ph] = box
+                open(os.path.join(sdir, "images", fn), "wb").write(jpg)
+    # joint each measurement is about, in THIS clip's landmark numbering (lefties are mirrored)
+    swap = {a: b for a, b in data.SWAP} | {b: a for a, b in data.SWAP}
+    r["joints"] = {k: (swap.get(j, j) if r["lefty"] else j) for k, j in planner.JOINT.items()}
+    open(os.path.join(sdir, "reports", f"{base}.html"), "w").write(
+        report.render(
+            f"Swing {k}",
+            f"{name} · {base} · impact from {r['impact_source']}",
+            r["score"],
+            R,
+            imgs,
+            plan=planner.build_plan(r["score"]),
+        )
+    )
+    r["_images"] = imgs
+    r["plan"] = planner.build_plan(r["score"])
+    json.dump(
+        {x: v for x, v in r.items() if not x.startswith("_")},
+        open(os.path.join(sdir, "results", f"{base}.json"), "w"),
+        indent=2,
+    )
+    return r
+
+
+def analyze_all(clips, sdir, a, offset, R):
+    """Every swing, in filming order. The pose model uses one processor core, so --jobs swings run at the
+    same time. Prints "[done/total]" as each one finishes: the app reads it for its progress bar."""
+    args = [(k, clip, sdir, a, offset, R) for k, clip in enumerate(clips, 1)]
+    results = []
+
+    def finished(r):
+        """Keep a result and report progress."""
+        results.append(r)
+        fix = (r.get("score") or {}).get("fix_first")
+        what = r.get("error") or (
+            f"urgency {r['score']['overall']}, fix first {fix['label'] if fix else '-'} "
+            f"(impact from {r['impact_source']})"
+        )
+        print(f"[{len(results)}/{len(clips)}] {r['clip_base']}: {what}", flush=True)
+
+    print(f"[0/{len(clips)}] reading", flush=True)
+    jobs = min(len(clips), max(1, a.jobs))
+    if jobs <= 1:
+        for x in args:
+            finished(analyze_one(*x))
+    else:
+        with ProcessPoolExecutor(jobs) as pool:
+            for f in as_completed([pool.submit(analyze_one, *x) for x in args]):
+                finished(f.result())
+    return sorted(results, key=lambda r: r["swing_no"])
+
+
 def main():
     """Analyze every clip in <session>/clips: pose, phases, metrics and photos per swing, then the
     session median, its score, the most typical swing and the practice plan. Writes session.json,
@@ -76,7 +190,8 @@ def main():
     ap.add_argument("--no-clap", action="store_true")
     ap.add_argument("--no-framing", action="store_true")
     ap.add_argument("--distance", type=float, default=3.5)
-    ap.add_argument("--no-3d", action="store_true", help="skip the 3D stick figure (saves ~10 s per swing)")
+    ap.add_argument("--no-3d", action="store_true", help="skip the 3D stick figure")
+    ap.add_argument("--jobs", type=int, default=2, help="swings analyzed at the same time (default 2)")
     ap.add_argument(
         "--fast", action="store_true", help="find impact by sound, run pose only around it (range sessions)"
     )
@@ -109,97 +224,7 @@ def main():
     for sub in ("results", "reports", "images"):
         os.makedirs(os.path.join(sdir, sub), exist_ok=True)
     R = scoring.load_ranges()
-    results = []
-    for k, clip in enumerate(clips, 1):
-        base = os.path.splitext(os.path.basename(clip))[0]
-        try:
-            r = pipeline.analyze_clip(
-                clip,
-                a.model,
-                offset,
-                a.distance,
-                a.stride,
-                cache=os.path.join(
-                    sdir, "results", f"{base}_pose_s{{stride}}{'_fast' if a.fast else ''}.npz"
-                ),
-                fast=a.fast,
-            )
-        except Exception as ex:  # unreadable clip: skip it, keep the session going
-            if isinstance(ex, FileNotFoundError) and "landmarker" in str(ex):
-                raise SystemExit(
-                    "pose model missing: download pose_landmarker_heavy.task (see tools/reference/run_step1.sh)"
-                ) from None
-            r = {"clip": clip, "error": "couldn't read this clip"}
-        r["swing_no"] = k
-        r["clip_base"] = base
-        if "error" in r:
-            print(f"[{k}/{len(clips)}] {base}: {r['error']}")
-            results.append(r)
-            continue
-        if not a.no_3d:  # 3D stick figure + the pros who swing like you; optional, never fatal
-            try:
-                doc = world.export(clip, r, r["_px"], a.model)
-                if doc:
-                    json.dump(
-                        doc,
-                        open(os.path.join(sdir, "results", f"{base}_3d.json"), "w"),
-                        separators=(",", ":"),
-                    )
-                    r["match"] = style.match(doc)
-                    if r["match"]:  # score against the tour ranges re-centred on those pros
-                        r["score"] = scoring.score(r["metrics"], style.shifted(R, r["match"]))
-                        print(f"  swings like: {', '.join(p['player'] for p in r['match']['pros'])}")
-            except Exception as ex:
-                print(f"  3D skipped: {ex}")
-        imgs, r["images"], r["keypoints"], r["crops"] = {}, {}, {}, {}
-        for ph, _, fk in report.PHASES:
-            jpg, kp, imgs[ph], box = pipeline.frame_assets(
-                clip, r["event_frames"][fk], r["_px"][r["events"][fk]]
-            )
-            if jpg:
-                fn = f"{base}_{ph}.jpg"
-                r["images"][ph] = fn
-                r["keypoints"][ph] = kp
-                r["crops"][ph] = box
-                open(os.path.join(sdir, "images", fn), "wb").write(jpg)
-        # the two swing-plane checkpoints (hands at hip height going back / coming down), for the plane overlay
-        for k in ("back", "down"):
-            pk = (r.get("plane") or {}).get(k)
-            if pk:
-                j = int(np.argmin(np.abs(np.asarray(r["_idx"]) - pk["f"])))
-                jpg, kp, _img, box = pipeline.frame_assets(clip, pk["f"], r["_px"][j])
-                if jpg:
-                    fn = f"{base}_plane_{k}.jpg"
-                    ph = f"plane_{k}"
-                    r["images"][ph] = fn
-                    r["keypoints"][ph] = kp
-                    r["crops"][ph] = box
-                    open(os.path.join(sdir, "images", fn), "wb").write(jpg)
-        # joint each measurement is about, in THIS clip's landmark numbering (lefties are mirrored)
-        swap = {a: b for a, b in data.SWAP} | {b: a for a, b in data.SWAP}
-        r["joints"] = {k: (swap.get(j, j) if r["lefty"] else j) for k, j in planner.JOINT.items()}
-        open(os.path.join(sdir, "reports", f"{base}.html"), "w").write(
-            report.render(
-                f"Swing {k}",
-                f"{name} · {base} · impact from {r['impact_source']}",
-                r["score"],
-                R,
-                imgs,
-                plan=planner.build_plan(r["score"]),
-            )
-        )
-        r["_images"] = imgs
-        r["plan"] = planner.build_plan(r["score"])
-        json.dump(
-            {x: v for x, v in r.items() if not x.startswith("_")},
-            open(os.path.join(sdir, "results", f"{base}.json"), "w"),
-            indent=2,
-        )
-        print(
-            f"[{k}/{len(clips)}] {base}: urgency {r['score']['overall']}, fix first "
-            f"{r['score']['fix_first']['label'] if r['score']['fix_first'] else '-'} (impact from {r['impact_source']})"
-        )
-        results.append(r)
+    results = analyze_all(clips, sdir, a, offset, R)
 
     ok = [r for r in results if "error" not in r]
     if not ok:

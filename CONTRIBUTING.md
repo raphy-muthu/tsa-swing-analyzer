@@ -46,7 +46,7 @@ bash "Restart Swing Analyzer.command"     # stops whatever holds :5050/:5443, th
   Run `cd web && npm run build` before you use app.sh again: the server serves `web/dist`.
 - **Command line:** put clips in `sessions/<name>/clips/`, then
   `python analyze.py sessions/<name> --no-clap`. Add `--fast` for range mode (impact by sound, pose only
-  around it, about 30 s per swing).
+  around it, about 32 s for one swing on an M2 Mac). Two swings run at the same time (`--jobs`), about 44 s.
 - **Drill diagrams:** `python -m swing.diagrams` writes `web/public/diagrams/*.svg`. Then build.
 
 ## How the code is organized

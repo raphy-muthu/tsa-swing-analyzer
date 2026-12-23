@@ -9,6 +9,11 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
     const t = setInterval(() => setK((x) => (x >= 3 ? (clearInterval(t), x) : x + 1)), 1100);
     return () => clearInterval(t);
   }, []);
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setSecs((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
   if (s.failed) {
     return (
       <>
@@ -54,7 +59,8 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
   }
   const total = s.total || 0,
     done = Math.min(s.done || 0, total);
-  const left = Math.max(10, (total ? total - done : 1) * 30 - k * 1);
+  // Timed on an M2 Mac: about 32 s for one swing, 44 s for two (they run side by side).
+  const left = 20 + 12 * (total || 1) - secs;
   return (
     <>
       <div className="d-scroll">
@@ -130,7 +136,9 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <b style={{ fontSize: 17, fontWeight: 800 }}>Get ready</b>
-            <span className="d-sub">About {left} s left</span>
+            <span className="d-sub">
+              {left > 5 ? `About ${Math.ceil(left / 5) * 5} s left` : "Almost done"}
+            </span>
           </div>
           <Gear gear={["club", "balls", "bag"]} label={null} />
         </section>

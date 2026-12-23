@@ -20,6 +20,20 @@ def auto_stride(path, target_fps=120):
     return max(1, int(round(fps / target_fps)))
 
 
+FAST_PART = (550, 60)  # ms before and after the impact sound: the downswing, where every frame is read
+LIGHT_FPS = 100  # only skip frames when this many a second are left to choose from (not 60 fps clips)
+
+
+def fast_part(path, stride, click_ms):
+    """The (start, end) ms run_pose must read in full, or None to read everything."""
+    cap = cv2.VideoCapture(str(path))
+    fps = cap.get(cv2.CAP_PROP_FPS) or 0
+    cap.release()
+    if click_ms is None or not LIGHT_FPS <= fps / stride <= 300:
+        return None
+    return click_ms - FAST_PART[0], click_ms + FAST_PART[1]
+
+
 TIMING_ERRORS = ("the video starts after the swing began", "the video stops at impact")
 
 
@@ -36,7 +50,8 @@ def analyze_clip(
     """cache: .npz path ('{stride}' is filled in); pose is saved there and reused next time.
     stride None = automatic (see auto_stride).
     fast: find impact by sound first and run pose only from 2.2 s before to 0.9 s after it
-    (check-in swings). Falls back to the whole clip if there's no clear click, or if the click it
+    (range sessions and the swing check), reading every other frame before the downswing
+    (see fast_part). Falls back to the whole clip if there's no clear click, or if the click it
     found wasn't this swing (the swing timing checks fail)."""
     if fast:
         r = analyze_clip(path, model, av_offset_ms, distance_m, stride, cache, fast=False, _window=True)
@@ -60,15 +75,17 @@ def analyze_clip(
     if cache and os.path.exists(cache):
         z = np.load(cache)
         px_raw, idx, ts, (W, H), fps = z["px"], z["idx"], z["ts"], tuple(z["wh"]), float(z["fps"])
+        body = z["body"] if "body" in z else None  # caches from before the shared pass have no 3D
     else:
-        window = None
+        window = every = None
         if _window:
             a = video.read_audio(path)
             t = video.first_strong_click(a) if a is not None else None
             window = (t - 2200, t + 900) if t is not None else None
-        px_raw, vis, idx, ts, (W, H), fps = video.run_pose(path, model, stride, window)
+            every = fast_part(path, stride, t)
+        px_raw, vis, idx, ts, (W, H), fps, body = video.run_pose(path, model, stride, window, every)
         if cache:
-            np.savez(cache, px=px_raw, idx=idx, ts=ts, wh=(W, H), fps=fps)
+            np.savez(cache, px=px_raw, idx=idx, ts=ts, wh=(W, H), fps=fps, body=body)
     if np.isnan(px_raw[:, 0, 0]).mean() > 0.3:
         return {"clip": str(path), "error": "no golfer found in most frames"}
     px = data.fill_nans(px_raw)
@@ -115,6 +132,7 @@ def analyze_clip(
         "plane": plane,
         "_px": px,
         "_idx": idx,
+        "_body": body,
         "_wh": (W, H),
     }
 
@@ -135,7 +153,7 @@ def clap_time_from_pose(px, ts):
 def calibrate_clap(path, model=DEFAULT_MODEL, distance_m=3.5):
     """A/V offset from the clap clip: video time when the hands meet vs audio time of the clap.
     offset > 0 means the audio track runs late. Subtract it from every impact click."""
-    px, vis, idx, ts, wh, fps = video.run_pose(path, model, stride=1)
+    px, vis, idx, ts, wh, fps, _ = video.run_pose(path, model, stride=1)
     t_video = clap_time_from_pose(data.fill_nans(px), ts)
     audio = video.read_audio(path)
     if audio is None:

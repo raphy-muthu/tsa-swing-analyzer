@@ -8,12 +8,31 @@ import numpy as np
 SPEED_OF_SOUND = 343.0  # m/s
 
 
-def run_pose(path, model_path, stride=2, window_ms=None):
+def fill_skipped(rows):
+    """rows: one landmark array per frame, None for a frame that wasn't read. Skipped frames get the
+    point between the frames read on each side. Frames read with no golfer stay NaN, and so do the
+    skipped ones next to them, so the "no golfer found" check still works."""
+    read = [k for k, r in enumerate(rows) if r is not None]
+    out = np.array(
+        [rows[k] if rows[k] is not None else np.full_like(rows[read[0]], np.nan) for k in range(len(rows))]
+    )
+    for a, b in zip(read, read[1:]):
+        for k in range(a + 1, b):
+            u = (k - a) / (b - a)
+            out[k] = out[a] * (1 - u) + out[b] * u
+    return out
+
+
+def run_pose(path, model_path, stride=2, window_ms=None, every_ms=None):
     """MediaPipe on every `stride`-th frame. 240 fps slo-mo has far more frames than phase
     detection needs; stride 2 (=120 fps) halves the run time.
     window_ms: (start, end) to run pose only inside that time range (frames outside are decoded
-    but skipped, which is cheap). Returns px (frames x 33 x 3, pixels), vis, frame indices,
-    timestamps (ms), (w, h), fps."""
+    but skipped, which is cheap).
+    every_ms: (start, end) of the fast part of the swing. When given, only every other frame is read
+    outside it and the ones between are filled in, which nearly halves the time. The body moves slowly
+    there; near impact every frame counts. Returns px (frames x 33 x 3, pixels), vis, frame indices,
+    timestamps (ms), (w, h), fps, and the 3D body (frames x 33 x 3, metres, hip-centred) for
+    swing/world.py: the model gives both at once, and running it is nearly all of the analysis time."""
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions
     from mediapipe.tasks.python.vision import PoseLandmarker, PoseLandmarkerOptions, RunningMode
@@ -24,7 +43,7 @@ def run_pose(path, model_path, stride=2, window_ms=None):
     cap = cv2.VideoCapture(str(path))
     W, H = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = cap.get(cv2.CAP_PROP_FPS) or 240.0
-    px, vis, idx, ts = [], [], [], []
+    px, vis, idx, ts, body = [], [], [], [], []
     last_ms = -1
     with PoseLandmarker.create_from_options(opts) as lm:
         i = 0
@@ -38,6 +57,15 @@ def run_pose(path, model_path, stride=2, window_ms=None):
             if window_ms is not None and t > window_ms[1]:
                 break
             if i % stride == 0 and inside:
+                idx.append(i)
+                ts.append(t)
+                skip = every_ms is not None and len(idx) % 2 == 0 and not every_ms[0] <= t <= every_ms[1]
+                if skip:
+                    px.append(None)
+                    vis.append(None)
+                    body.append(None)
+                    i += 1
+                    continue
                 ms = max(int(round(t)), last_ms + 1)
                 last_ms = ms  # MediaPipe needs increasing ms
                 res = lm.detect_for_video(
@@ -50,11 +78,20 @@ def run_pose(path, model_path, stride=2, window_ms=None):
                 else:
                     px.append(np.full((33, 3), np.nan))
                     vis.append(np.zeros(33))
-                idx.append(i)
-                ts.append(t)
+                body.append(
+                    [[l.x, l.y, l.z] for l in res.pose_world_landmarks[0]]
+                    if res.pose_world_landmarks
+                    else np.full((33, 3), np.nan)
+                )
             i += 1
     cap.release()
-    return np.array(px, float), np.array(vis, float), np.array(idx), np.array(ts, float), (W, H), fps
+    if px and px[-1] is None:  # nothing after it to fill it in from
+        for v in (px, vis, body, idx, ts):
+            v.pop()
+    px, vis, body = (
+        fill_skipped([None if r is None else np.array(r, float) for r in v]) for v in (px, vis, body)
+    )
+    return px, vis, np.array(idx), np.array(ts, float), (W, H), fps, body
 
 
 def read_audio(path, sr=48000):

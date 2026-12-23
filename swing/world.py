@@ -1,9 +1,9 @@
-"""3D body for the "See it in 3D" view: MediaPipe *world* landmarks (metres, hip-centred) for one swing.
+"""3D body for the Analysis tab's 3D view: MediaPipe *world* landmarks (metres, hip-centred) for one swing.
 
 No GPU and no hand work, so it runs on every analyzed swing. One camera can't see depth well, so this
 is a stick figure for showing a fault, not a measurement: scores still come from the 2D metrics.
 
-Output (read by web/src/rig.js prep() for See it in 3D):
+Output (read by web/src/rig.js prep()):
   {joints: 33, fps, events: {address, top, impact, finish}, frames: [[x,y,z]*33 flattened] ...}
 Every swing is put in one frame: right-handed (lefties mirrored), toe line along the target line,
 mid-hip at address at x = z = 0. MediaPipe axes are kept (y down) because prep() flips them.
@@ -17,7 +17,9 @@ from .data import SWAP
 
 
 def world_pose(path, model, f0, f1, stride=1):
-    """World landmarks for video frames f0..f1 (every `stride`-th). Returns (n x 33 x 3, frame numbers)."""
+    """World landmarks for video frames f0..f1 (every `stride`-th). Returns (n x 33 x 3, frame numbers).
+    Only for swings with no 3D from the main pass (old caches) and for the pro reference: it runs the
+    pose model again."""
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions
     from mediapipe.tasks.python.vision import PoseLandmarker, PoseLandmarkerOptions, RunningMode
@@ -110,14 +112,20 @@ def finish_index(pxm, ev, fps_eff):
 
 
 def export(path, r, pxm, model):
-    """r = analyze_clip() result. pxm = its (filled, right-handed) pixel pose. -> swing3d doc or None."""
+    """r = analyze_clip() result. pxm = its (filled, right-handed) pixel pose. -> swing3d doc or None.
+    Uses the 3D that analyze_clip's pose pass already found (r["_body"]), so it takes no extra time."""
     ev, ef, stride = r["events"], r["event_frames"], r["stride"]
     fps_eff = r["fps"] / stride
     fin = finish_index(pxm, ev, fps_eff)
     f_fin = ef["impact"] + (fin - ev["impact"]) * stride
     pad = int(0.25 * fps_eff) * stride  # a little stillness before address
     f0 = max(0, ef["address"] - pad)
-    a, frames = world_pose(path, model, f0, f_fin, stride)
+    if r.get("_body") is not None:
+        frames = np.asarray(r["_idx"])
+        inside = (frames >= f0) & (frames <= f_fin)
+        a, frames = r["_body"][inside], frames[inside]
+    else:
+        a, frames = world_pose(path, model, f0, f_fin, stride)
     if len(a) < 10 or np.isnan(a[:, 0, 0]).mean() > 0.3:
         return None
     at = lambda f: int(np.argmin(np.abs(frames - f)))

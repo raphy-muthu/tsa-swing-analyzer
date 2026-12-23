@@ -35,7 +35,7 @@ no alignment sticks, no launch monitor, no coach.
 
 - **Works on a phone at the range.** One-handed, readable in sunlight (black on white on the Do screen),
   survives the phone locking (the session state lives on the server).
-- **Fast enough to use between shots.** About 30 seconds per swing in range mode (impact by sound,
+- **Fast enough to use between shots.** Under a minute per swing in range mode (impact by sound,
   pose only around it).
 - **Honest scores.** Measurement noise is subtracted before scoring, a swing style that isn't a fault
   (a pinned-low trail elbow) isn't ranked as one, and the check swing is the real retest.
