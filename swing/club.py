@@ -33,6 +33,7 @@ TURN = (
     0.4  # score lost per degree the shaft turns between frames (it moves smoothly; a leg doesn't follow it)
 )
 AGREE = 5  # degrees: how close a frame must sit to the smooth trend through its neighbours
+CLASH = 8  # degrees: how far the checkpoint's own frame may sit from the trend
 MOVED = 12  # grey levels: a pixel this different from the background moved
 # No floor: a real shaft can score below zero on a busy background; frames are checked for agreement instead.
 MIN_SCORE = -1e9
@@ -183,6 +184,18 @@ def agree(fs, at, tol=AGREE):
     x, y = np.array(best, float).T
     k, c = np.polyfit(x, y, 1)
     return round(float(k * at + c), 1)
+
+
+def contradicted(value, seen, limit=CLASH):
+    """True when the club found in the checkpoint's own photo (`seen`, degrees) is far from the trend
+    through its neighbours (`value`). One of the two is wrong, so neither is worth coaching."""
+    return value is not None and seen is not None and abs(seen - value) > limit
+
+
+def trusted(values, plane):
+    """`values` without the club planes their own photo contradicts. plane: from overlay()."""
+    seen = {f"club_plane_{k}": ((plane or {}).get(k) or {}).get("angle") for k in ("back", "down")}
+    return {k: v for k, v in values.items() if not contradicted(v, seen.get(k))}
 
 
 def _chain(cands):
@@ -336,7 +349,7 @@ def measure(path, px, idx, ev, lefty):
         v = agree(frames, int(idx[pi]))
         if v is not None:
             out[f"club_plane_{name}"] = v
-    return out, det
+    return trusted(out, overlay(det)), det
 
 
 def overlay(det):

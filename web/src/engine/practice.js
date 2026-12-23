@@ -101,7 +101,8 @@ export const passed = (checkinUrgency, startUrgency) =>
 
 /**
  * Short coaching copy for one measurement in one direction (port of content.coach).
- * @returns {{short: string|null, goal: string|null, causes: string[]}}
+ * @returns {{short: string|null, goal: string|null, causes: string[], cost: string|null,
+ *   pro_line: string|null, why: string|null}}
  */
 export function coach(key, side) {
   const c = DATA.content;
@@ -109,6 +110,9 @@ export function coach(key, side) {
     short: c.short[key]?.[String(side)] ?? null,
     goal: c.goal[key]?.[String(side)] ?? null,
     causes: c.causes[key]?.[String(side)] ?? [],
+    cost: c.costs[key]?.[String(side)] ?? null,
+    pro_line: c.pro_line[key] ?? null,
+    why: c.why[key] ?? null,
   };
 }
 

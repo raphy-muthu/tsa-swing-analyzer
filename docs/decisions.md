@@ -97,6 +97,17 @@ body part).
 drill diagrams are drawn from the median pro skeleton (`data/pro_pose.json`). Every drill gets a
 picture without filming 33 demos.
 
+## Comparing with pros
+
+**Real pros stay on the computer.** Compare can show a real pro next to you, from the GolfDB clips. That is
+other people's video, so the photos are built locally (`tools/reference/build_pro_photos.py`) and are not in git;
+without them the app draws the typical pro. It only offers matched pros who are inside the pro range for the
+measurement on screen, so a pro's own quirk is never the example.
+
+**A club reading must agree with its photo.** The club plane comes from the frames around the checkpoint. If the
+club found in the checkpoint's own frame is more than 8 degrees away, the number is left out of the scores. That
+happens on 7 of 269 tour readings.
+
 ## The app
 
 **Phone web app served by the Mac.** No app store, works on any phone. The camera needs https, so

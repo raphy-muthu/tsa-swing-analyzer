@@ -16,6 +16,7 @@ export default function SwingVideo({ swing, from, target, onMoment }) {
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
   const [span, setSpan] = useState(null); // [start, end] seconds
+  const [shape, setShape] = useState(null); // width / height, so the frame has no black bars
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(2); // a swing is over in a second: start at 1/4
@@ -96,7 +97,14 @@ export default function SwingVideo({ swing, from, target, onMoment }) {
   const frame = 1 / Math.min(240, Math.max(24, swing.fps || 60));
   return (
     <>
-      <div className="an-video">
+      <div
+        className="an-video"
+        style={
+          shape
+            ? { aspectRatio: shape, width: `min(100%, calc(min(52vh, 560px) * ${shape}))` }
+            : { height: "44vh" }
+        }
+      >
         {!span && <Shim h="100%" r={0} />}
         {src && (
           <video
@@ -106,7 +114,11 @@ export default function SwingVideo({ swing, from, target, onMoment }) {
             playsInline
             preload="auto"
             aria-label="Your swing"
-            onLoadedMetadata={(e) => setSpan(replayWindow(ev, e.currentTarget.duration))}
+            onLoadedMetadata={(e) => {
+              const v = e.currentTarget;
+              setSpan(replayWindow(ev, v.duration));
+              if (v.videoWidth) setShape(v.videoWidth / v.videoHeight);
+            }}
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
             onError={() => setFailed(true)}

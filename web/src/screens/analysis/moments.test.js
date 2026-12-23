@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { METRICS } from "../../engine/scoring.js";
-import { FOCUS, momentOf, msAt, replayWindow, sAt, showRange, showValue } from "./moments.js";
+import { FOCUS, gapText, momentOf, msAt, replayWindow, sAt, showRange, showValue } from "./moments.js";
 
 const ev = { address: 2800, takeaway: 3270, top: 3790, impact: 4110 };
 
@@ -42,4 +42,9 @@ test("numbers read like a golfer would say them", () => {
   assert.equal(showValue(-0.4, "°"), "0°");
   assert.equal(showValue(0.286, "torso"), "0.29");
   assert.equal(showRange({ p15: -7.7, p85: 3.3, unit: "°" }), "-8° to 3°");
+});
+
+test("the gap to the pros reads as degrees or a share of your torso", () => {
+  assert.match(gapText({ value: 40, p50: 29.6, unit: "°" }), /about 10° away/);
+  assert.match(gapText({ value: 0.05, p50: 0.29, unit: "" }), /about 24% of your torso length away/);
 });

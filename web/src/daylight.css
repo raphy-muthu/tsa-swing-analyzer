@@ -1868,9 +1868,6 @@
 }
 
 /* ---------------------------------------------------------------- Analysis tab (screens/Analysis.jsx) */
-.d-cams.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 .an-pick {
   max-width: 60%;
   min-height: 44px;
@@ -1883,8 +1880,13 @@
   font-size: 16px;
   font-weight: 500;
 }
+.an-pick.mid {
+  max-width: 100%;
+  align-self: center;
+}
 .an-video {
-  height: min(44vh, 460px);
+  align-self: center;
+  width: 100%;
   border-radius: 24px;
   overflow: hidden;
   background: #000;
@@ -1988,20 +1990,44 @@
   font-size: 15px;
   color: var(--mute);
 }
-.an-num p {
+/* Compare: you and the pro side by side, then the lesson */
+.an-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.an-pair figure {
   margin: 0;
-  padding: 0 16px 14px 20px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  gap: 8px;
+}
+.an-pair figure > div {
+  border-radius: 20px;
+  overflow: hidden;
+  background: #14181c;
+}
+.an-pair svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.an-pair figcaption {
+  text-align: center;
   font-size: 15px;
 }
-.an-num p .d-chip {
-  flex: none;
-  height: 44px;
-  background: var(--card);
-  font-weight: 800;
+.an-why {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.an-why p,
+.an-why h2,
+.an-why h3 {
+  margin: 0;
+}
+.an-why h3 {
+  margin-bottom: 4px;
 }
 @media (max-width: 380px) {
   .d-tabbar a {

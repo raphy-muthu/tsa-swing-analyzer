@@ -134,3 +134,19 @@ def test_swing_video_and_3d(client):
         assert client.get(f"{base}/{clip}/video").status_code == 404
         assert client.get(f"{base}/{clip}/3d").status_code == 404
     assert client.get(f"{base}/gone").json()["has_video"] is False
+
+
+def test_real_pro_photos_are_optional(client, tmp_path, monkeypatch):
+    """A computer without the pro photos answers 404 (the app then draws the typical pro); with them, only
+    photos in that pro's folder are served."""
+    from routes import sessions
+
+    assert client.get("/api/pros/99999").status_code == 404
+    d = tmp_path / "data" / "pros" / "7"
+    d.mkdir(parents=True)
+    (d / "pro.json").write_text('{"id": "7", "player": "A Pro"}')
+    (d / "top.jpg").write_bytes(b"jpg")
+    monkeypatch.setattr(sessions, "ROOT", str(tmp_path))
+    assert client.get("/api/pros/7").json()["player"] == "A Pro"
+    assert client.get("/api/pros/7/top.jpg").content == b"jpg"
+    assert client.get("/api/pros/7/pro.json").status_code == 404

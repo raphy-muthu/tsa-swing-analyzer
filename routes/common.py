@@ -17,14 +17,18 @@ SESSIONS = os.environ.get("SWING_SESSIONS") or os.path.join(
 )  # tests point this at a temp folder
 os.makedirs(SESSIONS, exist_ok=True)
 
+from swing import (  # noqa: E402
+    club,  # noqa: E402
+    scoring,
+    style,
+)
 from swing import content as CT  # noqa: E402
 from swing import diagrams as DG  # noqa: E402
 from swing import plan as planner  # noqa: E402
 from swing import practice as P  # noqa: E402
-from swing import scoring, style  # noqa: E402
 from swing.scoring import METRICS, load_ranges  # noqa: E402,F401  (METRICS re-exported for the routes)
 
-API_VERSION = 17  # bump when the API's response shapes change; must match web/src/App.jsx
+API_VERSION = 18  # bump when the API's response shapes change; must match web/src/App.jsx
 JOBS = {}  # session name -> running analyze.py process
 PRACTICE = os.path.join(SESSIONS, "practice.json")
 MEDIA = os.path.join(ROOT, "media")  # drill demo images/videos: media/<drill id>.<ext>
@@ -46,7 +50,10 @@ def rescore(doc):
     is instant). Keeps every screen consistent after ranking changes without re-analyzing video."""
     if not doc or "score" not in doc:
         return doc
-    sc = scoring.score({m["key"]: m["value"] for m in doc["score"]["metrics"]}, ranges_for(doc))
+    values = {m["key"]: m["value"] for m in doc["score"]["metrics"]}
+    if (doc.get("swing_count") or 1) == 1:  # a session's median of 2 swings has no single photo to check
+        values = club.trusted(values, doc.get("plane"))
+    sc = scoring.score(values, ranges_for(doc))
     doc["score"] = sc
     for m in sc["metrics"] + ([sc["fix_first"]] if sc.get("fix_first") else []):
         add_coach(m)
@@ -55,8 +62,17 @@ def rescore(doc):
     return doc
 
 
+def score_history(h):
+    """Score one row of history.json with today's rules (the same as rescore() gives its session)."""
+    values = h["median"]
+    if h.get("swings", 1) == 1:
+        doc = read_json(os.path.join(sdir(h["session"]), "session.json")) or {}
+        values = club.trusted(values, doc.get("plane"))
+    return scoring.score(values, ranges_for(h))
+
+
 def add_coach(m):
-    """Short coach copy on a scored metric: side (-1/0/1), short phrase, goal, causes."""
+    """Short coach copy on a scored metric: side (-1/0/1), short phrase, goal, causes, cost, why."""
     side = P.side_of(m) if m.get("urgency", 0) > 3 else 0
     m.update({"side": side, **CT.coach(m["key"], side)})
     return m

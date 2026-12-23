@@ -80,3 +80,10 @@ export const showValue = (v, unit) => digits(v, unit) + (unit === "°" ? "°" : 
 
 /** "24° to 34°": the middle 70% of the pros. */
 export const showRange = (m) => `${showValue(m.p15, m.unit)} to ${showValue(m.p85, m.unit)}`;
+
+/** How far you are from the middle pro, in words. Distances are a share of your torso length. */
+export function gapText(m) {
+  const gap = Math.abs(m.value - m.p50);
+  const size = m.unit === "°" ? `${Math.round(gap)}°` : `${Math.round(gap * 100)}% of your torso length`;
+  return `You're about ${size} away from that.`;
+}

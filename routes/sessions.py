@@ -17,7 +17,7 @@ from .common import (
     ranges_for,
     read_json,
     rescore,
-    scoring,
+    score_history,
     sdir,
 )
 
@@ -34,7 +34,7 @@ def overview():
     metrics = [{"key": k, "label": v[0], "phase": v[1], "unit": v[2]} for k, v in METRICS.items()]
     for h in hist:  # re-score stored medians with current rules
         if h.get("median"):
-            sc = scoring.score(h["median"], ranges_for(h))
+            sc = score_history(h)
             h["overall"], h["phases"] = sc["overall"], sc["phases"]
             h["urgency"] = {m["key"]: m["urgency"] for m in sc["metrics"]}
     latest = None
@@ -86,7 +86,7 @@ def history():
             )
         elif n in hist:
             s = read_json(os.path.join(d, "session.json")) or {}
-            sc = scoring.score(hist[n]["median"], ranges_for(hist[n])) if hist[n].get("median") else None
+            sc = score_history(hist[n]) if hist[n].get("median") else None
             out.append(
                 {
                     "session": n,
@@ -186,6 +186,25 @@ def image(name: str, file: str):
     """A phase photo (address, top, impact...) with the skeleton drawn."""
     p = os.path.join(sdir(name), "images", os.path.basename(file))
     if not os.path.exists(p):
+        raise HTTPException(404)
+    return FileResponse(p, media_type="image/jpeg")
+
+
+@router.get("/api/pros/{pid}")
+def pro_photos(pid: str):
+    """One real pro's photos and keypoints, in the shape of one of your swings, for Compare. They are only
+    on a computer that built them (tools/reference/build_pro_photos.py)."""
+    d = read_json(os.path.join(ROOT, "data", "pros", os.path.basename(pid), "pro.json"))
+    if d is None:
+        raise HTTPException(404, "No photos of this pro on this computer")
+    return d
+
+
+@router.get("/api/pros/{pid}/{file}")
+def pro_photo(pid: str, file: str):
+    """One photo of a real pro."""
+    p = os.path.join(ROOT, "data", "pros", os.path.basename(pid), os.path.basename(file))
+    if not (p.endswith(".jpg") and os.path.isfile(p)):
         raise HTTPException(404)
     return FileResponse(p, media_type="image/jpeg")
 

@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
+import { flipped } from "./flip.js";
+import { ankles, ballAt, chest, frameBoth, hands, headPt, hip, place, toes } from "./framing.js";
+import { showValue } from "./screens/analysis/moments.js";
 
 // Your swing photo at one position with three line layers on top: You (white), You at address
 // (white dashed) and a typical pro (green, the median of the GolfDB pros, scaled to you and standing
@@ -29,13 +32,6 @@ export const PHASE_OF = {
 };
 // the plane photos are the hands-at-hip-height frames; swings analyzed before them fall back to top/impact
 const FALLBACK = { plane_back: "top", plane_down: "impact" };
-const PRO_EVENT = {
-  setup: "address",
-  top: "top",
-  impact: "impact",
-  plane_back: "mid_backswing",
-  plane_down: "mid_downswing",
-};
 const BONES = [
   [11, 12],
   [11, 13],
@@ -54,31 +50,6 @@ const BONES = [
   [27, 29],
   [28, 30],
 ];
-const SWAP = [
-  [11, 12],
-  [13, 14],
-  [15, 16],
-  [17, 18],
-  [19, 20],
-  [21, 22],
-  [23, 24],
-  [25, 26],
-  [27, 28],
-  [29, 30],
-  [31, 32],
-  [1, 4],
-  [2, 5],
-  [3, 6],
-  [7, 8],
-  [9, 10],
-];
-const mid = (p, a, b) => [(p[a][0] + p[b][0]) / 2, (p[a][1] + p[b][1]) / 2];
-const hip = (p) => mid(p, 23, 24),
-  chest = (p) => mid(p, 11, 12),
-  toes = (p) => mid(p, 31, 32),
-  hands = (p) => mid(p, 15, 16),
-  ankles = (p) => mid(p, 27, 28);
-const headPt = (p) => [(p[7][0] + p[8][0]) * 0.3 + p[0][0] * 0.4, (p[7][1] + p[8][1]) * 0.3 + p[0][1] * 0.4];
 const ok = (p) => p && [0, 11, 12, 23, 24, 31, 32].every((i) => p[i]);
 
 let PRO = null; // pro poses, fetched once
@@ -208,52 +179,21 @@ export default function Photo({
   );
 }
 
-function Lines({ s, pro, phase, metric, size, on }) {
+/**
+ * The lines over a photo. solo: one golfer only, for Compare: "you" or "real" (s's own photo, src, with
+ * your marks or a pro's) or "drawn" (the typical pro, no photo). box: the part to show, [x, y, w, h].
+ */
+function Lines({ s, pro, phase, metric, size, on, solo, src, box }) {
   const [W, H] = size;
-  const px = (k) => k.map((q) => (q ? [q[0] * W, q[1] * H] : null));
-  const Y = px(s.keypoints[phase]);
-  let YA = px(s.keypoints.setup); // your address pose, mapped into this phase's picture
-  if (phase !== "setup") {
-    const c = s.crops;
-    if (c?.setup && c?.[phase]) {
-      const [ax0, ay0, ax1, ay1] = c.setup,
-        [bx0, by0, , by1] = c[phase];
-      const sc = H / (by1 - by0);
-      YA = s.keypoints.setup.map((q) =>
-        q ? [(ax0 + q[0] * (ax1 - ax0) - bx0) * sc, (ay0 + q[1] * (ay1 - ay0) - by0) * sc] : null,
-      );
-    } else {
-      // older sessions: line up by the feet, scaled by the trail shin
-      const shin = (p) => Math.hypot(p[26][0] - p[28][0], p[26][1] - p[28][1]);
-      const k = shin(Y) / shin(YA),
-        fa = toes(YA),
-        fb = toes(Y);
-      YA = YA.map((q) => (q ? [(q[0] - fa[0]) * k + fb[0], (q[1] - fa[1]) * k + fb[1]] : null));
-    }
-  }
-  // the typical pro at this phase, scaled by your head-to-toe height at address, standing on your feet
-  const lefty = YA[0][0] < hip(YA)[0];
-  const prep = (p) => {
-    let q = p.map((x) => [lefty ? -x[0] : x[0], x[1]]);
-    if (lefty) {
-      q = q.slice();
-      SWAP.forEach(([a, b]) => {
-        [q[a], q[b]] = [q[b], q[a]];
-      });
-    }
-    return q;
-  };
-  const PA = prep(pro.address),
-    PE = prep(pro[PRO_EVENT[phase]]);
-  const k = (toes(YA)[1] - headPt(YA)[1]) / (toes(PA)[1] - headPt(PA)[1]);
-  const t0 = toes(PE),
-    t1 = toes(Y);
-  const G = PE.map((q) => [(q[0] - t0[0]) * k + t1[0], (q[1] - t0[1]) * k + t1[1]]);
-
+  const at = place(s, pro, phase, size);
+  const swapped = solo === "drawn"; // the typical pro takes your place, so every mark is drawn on the pro instead
+  const G = at.G,
+    Y = swapped ? at.G : at.Y,
+    YA = swapped ? at.GA : at.YA;
   const u = H / 900; // stroke unit (frames are about 900 tall)
   const ground = Math.max(Y[31][1], Y[32][1]) + 6 * u;
-  const YOU = "#f5b14a",
-    PROC = "#6ee7a8",
+  const PROC = "#6ee7a8",
+    YOU = swapped || solo === "real" ? PROC : "#f5b14a",
     ADDR = "rgba(255,255,255,.85)",
     WHITE = "#fff";
   const L = (a, b, c, w = 4, dash, key) => (
@@ -277,6 +217,7 @@ function Lines({ s, pro, phase, metric, size, on }) {
     const ang = Math.atan2(b[1] - a[1], b[0] - a[0]),
       len = 16 * u,
       wd = 9 * u;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < len) return null; // hardly moved: no arrow
     const tip = [b[0] + Math.cos(ang) * len * 0.6, b[1] + Math.sin(ang) * len * 0.6];
     const back = [tip[0] - Math.cos(ang) * len, tip[1] - Math.sin(ang) * len];
     const nx = -Math.sin(ang) * wd,
@@ -403,8 +344,10 @@ function Lines({ s, pro, phase, metric, size, on }) {
       const sc = H / (c[3] - c[1]),
         P = (q) => [(q[0] - c[0]) * sc, (q[1] - c[1]) * sc];
       const ball = P(pl.ball),
-        grip = P(chk.p0),
-        dir = chk.u; // dir: hands -> clubhead
+        grip = swapped ? hands(Y) : P(chk.p0),
+        away = Math.hypot(grip[0] - ball[0], grip[1] - ball[1]);
+      // dir: hands -> clubhead. The pro's grip end points at the ball.
+      const dir = swapped ? [(grip[0] - ball[0]) / away, (grip[1] - ball[1]) / away] : chk.u;
       const far = (p, d, n) => [p[0] + d[0] * n, p[1] + d[1] * n];
       const big = 4 * Math.max(W, H);
       const a0 = P(pl.address.p0),
@@ -421,6 +364,27 @@ function Lines({ s, pro, phase, metric, size, on }) {
     default:
   }
 
+  if (solo)
+    return (
+      <svg viewBox={box.join(" ")} aria-hidden="true">
+        {!swapped ? (
+          <>
+            <image
+              href={src}
+              width={W}
+              height={H}
+              transform={s.flipped ? `translate(${W} 0) scale(-1 1)` : undefined}
+            />
+            <rect width={W} height={H} fill="#000" opacity=".3" />
+          </>
+        ) : (
+          L([box[0], ground], [box[0] + box[2], ground], "rgba(255,255,255,.3)", 4)
+        )}
+        {m.addr}
+        {skel(Y, WHITE, swapped ? 9 : 5, null, swapped ? 0.7 : 0.95)}
+        {m.you}
+      </svg>
+    );
   return (
     <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       <rect width={W} height={H} fill="#000" opacity=".3" />
@@ -444,4 +408,133 @@ function Lines({ s, pro, phase, metric, size, on }) {
       )}
     </svg>
   );
+}
+
+/**
+ * You next to a pro at the moment `m` is measured: same size and the same marks on both. The pro is a real
+ * one who swings like you when this computer has the photos (tools/reference/build_pro_photos.py), else the
+ * drawn typical pro. data: a swing with name, images and keypoints. m: the scored measurement.
+ */
+export function SideBySide({ data, m }) {
+  const [typical, setTypical] = useState(PRO);
+  const [real, setReal] = useState([]); // the matched pros with photos, closest first
+  const [pick, setPick] = useState(null); // a pro's id, "typical", or null = closest
+  const ph = phaseFor(data, m.key);
+  const src = data.images?.[ph] ? api.image(data.name, data.images[ph]) : null;
+  const ids = (data.match?.pros || []).map((p) => p.id).join();
+  useEffect(() => {
+    let alive = true;
+    proPose()
+      .then((p) => alive && setTypical(p))
+      .catch(() => {});
+    Promise.all((ids ? ids.split(",") : []).map((id) => api.proPhotos(id).catch(() => null))).then(
+      (ds) => alive && setReal(ds.filter(Boolean)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [ids]);
+
+  // only pros who do this one well: a pro can be off in one position too, and that would teach the fault
+  const good = real.filter((d) => d.images[ph] && d.metrics[m.key] >= m.p15 && d.metrics[m.key] <= m.p85);
+  const chosen = pick === "typical" ? null : good.find((d) => d.id === pick) || good[0] || null;
+  const pro = useMemo(
+    () => (chosen && !!chosen.lefty !== !!data.lefty ? flipped(chosen) : chosen),
+    [chosen, data.lefty],
+  );
+  const proSrc = pro && api.proPhoto(pro.id, pro.images[ph]);
+  const size = useSize(src);
+  const proSize = useSize(proSrc);
+
+  const drawable = ok(data.keypoints?.[ph]) && ok(data.keypoints?.setup);
+  if (!src || !drawable || size === null)
+    return (
+      <div className="an-empty" role="status">
+        <b>No photo saved for this swing</b>
+        <span>New swings you film get a side by side with a pro.</span>
+      </div>
+    );
+  const ready = typical && size;
+  const you = ready && place(data, typical, ph, size);
+  const them = you && pro && proSize && { ...place(pro, typical, ph, proSize), size: proSize };
+  const ball = ready && m.key.startsWith("club") ? ballAt(data, ph, size[1]) : null;
+  const waiting = pro && proSize === undefined; // frame once, when both photos are here
+  const boxes = you && !waiting ? frameBoth({ ...you, size }, them, ball) : null;
+  const box = boxes?.you;
+  const name = pro ? pro.player : "Typical pro";
+  const word = { setup: "setup", top: "the top", impact: "impact" }[ph] || "hip height";
+  const marks = ph === PHASE_OF[m.key] ? m.key : null;
+  const lines = { pro: typical, phase: ph, metric: marks };
+  return (
+    <>
+      <div className="an-pair">
+        <Panel who={`You at ${word}`} caption="You" value={showValue(m.value, m.unit)} box={box}>
+          {box && <Lines {...lines} s={data} src={src} size={size} solo="you" box={box} />}
+        </Panel>
+        <Panel
+          who={`${name} at ${word}`}
+          caption={name}
+          value={showValue(pro ? pro.metrics[m.key] : m.p50, m.unit)}
+          box={box}
+        >
+          {box && !pro && <Lines {...lines} s={data} size={size} solo="drawn" box={boxes.them} />}
+          {box && them && (
+            <Lines {...lines} s={pro} src={proSrc} size={proSize} solo="real" box={boxes.them} />
+          )}
+        </Panel>
+      </div>
+      {good.length > 0 && (
+        <select
+          className="an-pick mid"
+          aria-label="Compare with"
+          value={chosen?.id ?? "typical"}
+          onChange={(e) => setPick(e.target.value)}
+        >
+          {good.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.player}
+              {d.id === data.match.pros[0].id ? " · swings most like you" : ""}
+            </option>
+          ))}
+          <option value="typical">Typical pro (drawing)</option>
+        </select>
+      )}
+    </>
+  );
+}
+
+function Panel({ who, caption, value, box, children }) {
+  return (
+    <figure>
+      <div role="img" aria-label={who} style={{ aspectRatio: box ? `${box[2]} / ${box[3]}` : "3 / 5" }}>
+        {children}
+      </div>
+      <figcaption>
+        {caption} <b>{value}</b>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** The phase a measurement is shown at: its own photo, or the nearest one an older swing has. */
+function phaseFor(s, metric) {
+  const want = PHASE_OF[metric];
+  return s.images?.[want] ? want : FALLBACK[want] || want;
+}
+
+/** A photo's [width, height] once loaded; undefined while loading, null if it's gone. */
+function useSize(src) {
+  const [sized, setSized] = useState(null);
+  useEffect(() => {
+    if (!src) return;
+    let alive = true;
+    const img = new Image();
+    img.onload = () => alive && setSized({ src, wh: [img.naturalWidth, img.naturalHeight] });
+    img.onerror = () => alive && setSized({ src, wh: null });
+    img.src = src;
+    return () => {
+      alive = false;
+    };
+  }, [src]);
+  return sized?.src === src ? sized.wh : undefined;
 }

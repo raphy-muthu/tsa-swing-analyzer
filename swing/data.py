@@ -77,6 +77,11 @@ def load(cid):
     return {"id": cid, "px": px, "vis": d["vis"], "fps": float(d["fps"]), "events": events, "lefty": lefty}
 
 
+def unmirrored(cid):
+    """One GolfDB swing's keypoints as filmed (left-handers not mirrored), with gaps filled."""
+    return fill_nans(np.load(os.path.join(ROOT, "pose", f"{cid}.npz"))["px"])
+
+
 def all_ids():
     """Every GolfDB swing id with extracted pose, minus the EXCLUDE list."""
     ids = sorted(int(os.path.basename(f)[:-4]) for f in glob.glob(os.path.join(ROOT, "pose", "*.npz")))

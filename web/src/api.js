@@ -157,6 +157,12 @@ export const api = {
     () => get("/api/pro-pose"),
     (S) => S.proPose(),
   ),
+  /** One real pro's photos for Compare; only a computer that built them has any. */
+  proPhotos: call(
+    (id) => get(`/api/pros/${enc(id)}`),
+    (S, id) => S.proPhotos(id),
+  ),
+  proPhoto: (id, file) => `/api/pros/${enc(id)}/${enc(file)}`,
   pro3d: call(
     (id) => get(id ? `/api/pro-3d/${enc(id)}` : "/api/pro-3d"),
     (S, id) => S.pro3d(id),

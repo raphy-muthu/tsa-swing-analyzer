@@ -233,7 +233,7 @@ function Family({ f, metric, session }) {
             key={sel}
             session={session}
             metric={sel}
-            link={`#/analysis/${encodeURIComponent(session)}?metric=${sel}`}
+            link={`#/analysis/${encodeURIComponent(session)}?metric=${sel}&view=video`}
           />
         )}
         {shown.style_note && <p className="d-fine">{shown.style_note}</p>}

@@ -13,7 +13,7 @@ import Drills, { DrillDetail } from "./screens/Drills.jsx";
 import Analysis from "./screens/Analysis.jsx";
 
 // Hash routes: #/  #/history  #/welcome (opens the tour)  #/range  #/drills[/<family>]  #/drill/<id>  #/do/<id>
-// #/s/<session>  #/analysis[/<session>[/<clip>]]?metric=<key>&view=3d  #/live?metric=<key>
+// #/s/<session>  #/analysis[/<session>[/<clip>]]?metric=<key>&view=compare|video|3d  #/live?metric=<key>
 // (#/see3d/<session>, the old 3D screen, opens Analysis on its 3D view)
 function parse() {
   const raw = window.location.hash.replace(/^#/, "") || "/";
@@ -67,7 +67,7 @@ const TABS = [
 ];
 
 // Must match API_VERSION in server.py. A mismatch means the server was started before an update.
-const API_VERSION = 17;
+const API_VERSION = 18;
 
 function useServerCheck() {
   const [stale, setStale] = useState(false);

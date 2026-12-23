@@ -26,6 +26,8 @@ check/
 # Logs
 *.log
 data/pros3d/
+# Photos of real pros (tools/reference/build_pro_photos.py): other people's video, never publish
+data/pros/
 
 # End-to-end test clips and results (tests/make_clips.py, tests/e2e.py)
 tests/.clips/

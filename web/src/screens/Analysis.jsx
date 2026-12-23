@@ -1,16 +1,23 @@
-// Analysis tab (#/analysis[/<session>[/<clip>]]): replay your swing as video or in 3D, with every
-// measurement below it. Tapping a number (or Setup / Top / Impact) moves the replay to that moment.
+// Analysis tab (#/analysis[/<session>[/<clip>]]): see your swing next to a typical pro, as video or in
+// 3D, with what is different, why it matters, and every measurement below it. Tapping a number (or Setup / Top / Impact) moves the replay to that moment.
 import { useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { drillsHref } from "../ui.jsx";
 import { Badge, ErrorCard, Screen, SkeletonList, shortDate, useLoad } from "../kit.jsx";
 import { Mascot } from "../Mascot.jsx";
-import { MOMENTS, momentOf, showRange, showValue } from "./analysis/moments.js";
+import { MOMENTS, gapText, momentOf, showRange, showValue } from "./analysis/moments.js";
 import Swing3D from "./analysis/Swing3D.jsx";
 import SwingVideo from "./analysis/SwingVideo.jsx";
+import { SideBySide } from "../photo.jsx";
 
 const LIST_TITLE = { setup: "AT SETUP", top: "AT THE TOP", impact: "AT IMPACT" };
+const VIEWS = [
+  ["compare", "Compare"],
+  ["video", "Video"],
+  ["3d", "3D"],
+];
 const rank = (m) => m.rank_urgency ?? m.urgency;
+const plainLabel = (m) => m.label.replace(/ (at|at the) (impact|top|setup)$/i, "");
 const worstOf = (rows) => rows.reduce((a, m) => (!a || rank(m) > rank(a) ? m : a), null);
 const hrefOf = (w) => `#/analysis/${encodeURIComponent(w.session)}/${encodeURIComponent(w.clip)}`;
 
@@ -78,11 +85,12 @@ function Swing({ swing, from, swings, metric0, view0 }) {
   const all = swing.score.metrics;
   const first = all.find((m) => m.key === metric0) || worstOf(all);
   const [metric, setMetric] = useState(first.key);
-  const [view, setView] = useState(view0 === "3d" || (!swing.has_video && swing.has_3d) ? "3d" : "video");
+  const [view, setView] = useState(VIEWS.some(([k]) => k === view0) ? view0 : "compare");
   const [target, setTarget] = useState({ s: momentOf(swing, first.key), n: 0 });
   const at = useRef(target.s); // where the replay is now, so the other view opens at the same place
   const top = useRef(null);
-  const phase = all.find((m) => m.key === metric).phase;
+  const shown = all.find((m) => m.key === metric);
+  const phase = shown.phase;
   const rows = useMemo(() => all.filter((m) => m.phase === phase), [all, phase]);
 
   const go = (s) => {
@@ -131,17 +139,16 @@ function Swing({ swing, from, swings, metric0, view0 }) {
           <span className="d-sub">{shortDate(from.session)}</span>
         )}
       </div>
-      <div className="d-cams two" role="radiogroup" aria-label="View">
-        {[
-          ["video", "Video"],
-          ["3d", "3D"],
-        ].map(([k, l]) => (
+      <div className="d-cams" role="radiogroup" aria-label="View">
+        {VIEWS.map(([k, l]) => (
           <button key={k} role="radio" aria-checked={view === k} onClick={() => pickView(k)}>
             {l}
           </button>
         ))}
       </div>
-      {view === "3d" ? (
+      {view === "compare" ? (
+        <SideBySide data={{ ...swing, name: from.session }} m={shown} />
+      ) : view === "3d" ? (
         <Swing3D {...shared} metric={metric} />
       ) : swing.has_video ? (
         <SwingVideo {...shared} />
@@ -151,6 +158,7 @@ function Swing({ swing, from, swings, metric0, view0 }) {
           <span>Your numbers are below. New swings you film keep their video.</span>
         </div>
       )}
+      <Explain m={shown} />
       <div role="group" aria-label="Swing position" className="d-tiles3">
         {MOMENTS.map((m) => (
           <button
@@ -171,29 +179,49 @@ function Swing({ swing, from, swings, metric0, view0 }) {
             <li key={m.key} className={`an-num ${m.key === metric ? "on" : ""}`}>
               <button aria-pressed={m.key === metric} onClick={() => pickMetric(m.key)}>
                 <span className="txt">
-                  <b>{m.label.replace(/ (at|at the) (impact|top|setup)$/i, "")}</b>
+                  <b>{plainLabel(m)}</b>
                   <span>
                     You {showValue(m.value, m.unit)} · Pros {showRange(m)}
                   </span>
                 </span>
                 <Badge n={rank(m)} size={36} />
               </button>
-              {m.key === metric && rank(m) >= 4 && (
-                <p>
-                  <span>{m.short || m.issue}</span>
-                  <a className="d-chip" href={drillsHref(m.key)}>
-                    Drills ›
-                  </a>
-                </p>
-              )}
             </li>
           ))}
         </ol>
         <p className="d-fine">
-          Tap a number to see that moment. Distances are in torso lengths, so golfers of any size compare.
+          Tap a number to compare it with the pros. Distances are in torso lengths, so golfers of any size
+          compare.
         </p>
       </section>
     </Screen>
+  );
+}
+
+/** The lesson for one measurement: what you and the pros do differently, and why it matters. */
+function Explain({ m }) {
+  const off = m.side !== 0;
+  return (
+    <section className="d-card an-why" aria-live="polite">
+      <h2 className="d-h24">{off ? m.short || m.label : `${plainLabel(m)}: like the pros`}</h2>
+      <div>
+        <h3 className="d-eyebrow">{off ? "WHAT'S DIFFERENT" : "WHAT YOU SHARE"}</h3>
+        <p className="d-body">
+          {m.pro_line} {off ? gapText(m) : "So do you."}
+        </p>
+      </div>
+      <div>
+        <h3 className="d-eyebrow">WHY IT MATTERS</h3>
+        <p className="d-body">
+          {m.why} {off && m.cost}
+        </p>
+      </div>
+      {rank(m) >= 4 && (
+        <a className="d-btn h52" href={drillsHref(m.key)}>
+          Drills to fix it
+        </a>
+      )}
+    </section>
   );
 }
 

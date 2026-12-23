@@ -75,7 +75,8 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
         <div
           style={{
             position: "relative",
-            height: 240,
+            // with a video, the frame takes its shape, so there are no black bars
+            ...(local ? { width: "fit-content", maxWidth: "100%", alignSelf: "center" } : { height: 240 }),
             borderRadius: 24,
             overflow: "hidden",
             background: "#000",
@@ -90,7 +91,7 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
               autoPlay
               loop
               aria-label="Your swing being read"
-              style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", opacity: 0.6 }}
+              style={{ display: "block", maxWidth: "100%", maxHeight: 280, opacity: 0.6 }}
             />
           )}
           <i

@@ -352,10 +352,31 @@ PRO_LINE = {
     "trail_knee_change_top": "Pros keep the trail knee's flex.",
     "early_extension": "Pros' hips stay back through impact.",
     "spine_change_impact": "Pros keep their spine angle through impact.",
-    "head_rise_impact": "Pros' head stays level through impact.",
+    "head_rise_impact": "Pros' head stays level or drops slightly through impact.",
     "head_toward_ball_impact": "Pros' head stays put through impact.",
     "club_plane_back": "Pros' grip end points at the ball halfway back.",
     "club_plane_down": "Pros' grip end points at the ball halfway down.",
+}
+
+
+# Why each position matters, whichever way you miss it (the Compare view on the Analysis tab). COSTS says
+# what missing it in one direction does to your shots.
+WHY = {
+    "hip_bend": "Tipping from the hips lets your arms hang and your shoulders turn around your spine.",
+    "knee_bend": "Soft knees keep you balanced and let your hips turn.",
+    "hip_depth": "Hips back over your heels balance your chest and leave your arms room to swing.",
+    "chest_over_toes": "With your chest over your toes you're balanced, and your arms can hang straight down.",
+    "hand_reach": "Where your hands hang sets how far you stand from the ball, and so where the face meets it.",
+    "hand_height": "Hand height sets how the club sits on the ground, which affects where the ball starts.",
+    "spine_change_top": "Keep your angle going back and the club can return to the ball without a fix on the way down.",
+    "trail_elbow_top": "Your trail elbow steers the club at the top. In front of you, it lets the club drop into line.",
+    "trail_knee_change_top": "A flexed trail knee gives you something steady to turn against.",
+    "early_extension": "Your hips make room for your arms. Keep that room and the club can swing through freely.",
+    "spine_change_impact": "Your spine angle sets your distance from the ball. Keep it and the club bottoms out in the same place.",
+    "head_rise_impact": "Your head moves with your chest. When it holds its height, the bottom of your swing stays put.",
+    "head_toward_ball_impact": "A steady head keeps you the same distance from the ball, so you can find the middle of the face.",
+    "club_plane_back": "A club that goes back on plane can come down the same way, with nothing to fix.",
+    "club_plane_down": "The angle the club comes down on sets its path through the ball, and so where the ball goes.",
 }
 
 
@@ -545,9 +566,12 @@ SHORT_STEPS = {
 
 
 def coach(key, side):
-    """Short copy for one measurement in one direction (empty when it's in the pro range)."""
+    """Short copy for one measurement in one direction (side 0 = in the pro range: no fault, cost or goal)."""
     return {
         "short": SHORT.get((key, side)),
         "goal": GOAL.get((key, side)),
         "causes": CAUSES.get((key, side), []),
+        "cost": COSTS.get((key, side)),
+        "pro_line": PRO_LINE.get(key),
+        "why": WHY.get(key),
     }

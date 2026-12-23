@@ -83,7 +83,7 @@ Three layers. The engine can change without a change to the app.
 | `web/src/screens/` | one file per screen |
 | `web/src/kit.jsx`, `daylight.css` | shared components and styles |
 | `web/src/photo.jsx` | "You vs. a typical pro" photo overlay |
-| `web/src/screens/Analysis.jsx`, `analysis/` | Analysis tab: swing video replay, 3D view, every measurement |
+| `web/src/screens/Analysis.jsx`, `analysis/` | Analysis tab: side by side with a typical pro and why it matters, video replay, 3D view, every measurement |
 | `web/src/rig.js` | 3D stage and stick figure for the Analysis tab's 3D view (three.js) |
 | `web/src/livemetrics.js` | the measurements in JavaScript, for the live camera check |
 | `web/src/engine/` | in-browser engine (work in progress, see below) |
@@ -103,6 +103,7 @@ To rebuild it (needs the GolfDB video, about an hour), run from the repository r
 bash tools/reference/run_step1.sh                # download clips, run pose on each one
 python -m tools.reference.build_ranges           # data/ranges.json
 python -m tools.reference.build_pro3d            # data/pro_3d.json for the 3D view
+python -m tools.reference.build_pro_photos       # data/pros/: real pros for Compare. Never commit or publish these
 python -m tools.reference.eval_phases            # phase accuracy against GolfDB labels
 ```
 

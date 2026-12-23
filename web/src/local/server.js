@@ -14,7 +14,7 @@ import { adapt, ballsIn, BUCKETS, build, chooseFocus, focusFor, summarize } from
 import { METRICS, roundScore, score, urgencyRaw } from "../engine/scoring.js";
 
 /** Must match API_VERSION in routes/common.py and web/src/App.jsx. */
-export const API_VERSION = 17;
+export const API_VERSION = 18;
 const NO_3D = "3D needs the Mac version of Swing Analyzer for now.";
 const KEEP_VIDEOS = 6; // slow-motion clips are big, so the browser only keeps the newest ones
 
@@ -556,6 +556,9 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
         .map((k) => k.slice(name.length + 1)),
     ranges: async () => ranges,
     proPose: async () => P.PRO_POSE,
+    proPhotos: async () => {
+      throw new HttpError(404, "Photos of real pros are only in the Mac version");
+    },
     pro3d: async () => {
       throw new HttpError(404, NO_3D);
     },

@@ -158,11 +158,9 @@ export function CheckFrame({ name, visual, img, metric }) {
       alt="Your swing check at impact"
       style={{
         display: "block",
-        marginTop: 18,
-        width: "100%",
-        height: 380,
-        objectFit: "contain",
-        background: "#000",
+        margin: "18px auto 0",
+        maxWidth: "100%",
+        maxHeight: 380,
         borderRadius: 24,
         flex: "none",
       }}

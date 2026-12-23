@@ -57,6 +57,7 @@ def build_data():
         "direction_hints": _by_side(P.DIRECTION_HINTS),
         "content": {
             "pro_line": CT.PRO_LINE,
+            "why": CT.WHY,
             "short": _by_side(CT.SHORT),
             "goal": _by_side(CT.GOAL),
             "causes": _by_side(CT.CAUSES),
