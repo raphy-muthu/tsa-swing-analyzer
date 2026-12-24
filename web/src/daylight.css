@@ -1887,6 +1887,42 @@
   max-width: 100%;
   align-self: center;
 }
+.an-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.an-tools .an-pick {
+  max-width: none;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.an-add {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg) !important;
+  display: grid;
+  place-items: center;
+}
+.an-add svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+.d-steprow.act {
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.d-steprow.act:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .an-video {
   align-self: center;
   width: 100%;

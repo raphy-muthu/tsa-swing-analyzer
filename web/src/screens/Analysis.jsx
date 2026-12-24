@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { drillsHref } from "../ui.jsx";
 import { Badge, ErrorCard, Screen, SkeletonList, shortDate, useLoad } from "../kit.jsx";
+import { Icon } from "../icons.jsx";
 import { Mascot } from "../Mascot.jsx";
 import { MOMENTS, gapText, momentOf, showRange, showValue } from "./analysis/moments.js";
 import Swing3D from "./analysis/Swing3D.jsx";
@@ -72,9 +73,9 @@ function NoSwings() {
       <section className="d-card an-none">
         <Mascot pose="sleep" size={110} />
         <h2 className="d-h24">No swings yet</h2>
-        <p className="d-body">Film a swing, then replay it here with your numbers.</p>
-        <a className="d-btn h52" style={{ alignSelf: "stretch" }} href="#/range">
-          Film my first swing
+        <p className="d-body">Add a swing, then replay it here with your numbers.</p>
+        <a className="d-btn h52" style={{ alignSelf: "stretch" }} href="#/add">
+          Add my first swing
         </a>
       </section>
     </Screen>
@@ -119,25 +120,30 @@ function Swing({ swing, from, swings, metric0, view0 }) {
     <Screen className="narrow" rise={false} scrollRef={top}>
       <div className="d-titlerow">
         <h1 className="d-title">Analysis</h1>
-        {known && swings.length > 1 ? (
-          <select
-            className="an-pick"
-            aria-label="Swing"
-            value={here}
-            onChange={(e) => {
-              const w = swings.find((x) => `${x.session}/${x.clip}` === e.target.value);
-              window.location.hash = hrefOf(w);
-            }}
-          >
-            {swings.map((w) => (
-              <option key={`${w.session}/${w.clip}`} value={`${w.session}/${w.clip}`}>
-                {swingName(w, swings)}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className="d-sub">{shortDate(from.session)}</span>
-        )}
+        <div className="an-tools">
+          {known && swings.length > 1 ? (
+            <select
+              className="an-pick"
+              aria-label="Swing"
+              value={here}
+              onChange={(e) => {
+                const w = swings.find((x) => `${x.session}/${x.clip}` === e.target.value);
+                window.location.hash = hrefOf(w);
+              }}
+            >
+              {swings.map((w) => (
+                <option key={`${w.session}/${w.clip}`} value={`${w.session}/${w.clip}`}>
+                  {swingName(w, swings)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="d-sub">{shortDate(from.session)}</span>
+          )}
+          <a className="an-add" href="#/add" aria-label="Add a swing">
+            <Icon name="plus" width="20" height="20" strokeWidth="2.6" aria-hidden="true" />
+          </a>
+        </div>
       </div>
       <div className="d-cams" role="radiogroup" aria-label="View">
         {VIEWS.map(([k, l]) => (

@@ -10,9 +10,11 @@ import Range, { StandaloneDo } from "./screens/Range.jsx";
 import Session from "./screens/Session.jsx";
 import LiveCheck from "./screens/LiveCheck.jsx";
 import Drills, { DrillDetail } from "./screens/Drills.jsx";
+import AddSwing from "./screens/AddSwing.jsx";
 import Analysis from "./screens/Analysis.jsx";
 
 // Hash routes: #/  #/history  #/welcome (opens the tour)  #/range  #/drills[/<family>]  #/drill/<id>  #/do/<id>
+// #/add[/<session>] (add a swing; with a session: its progress)
 // #/s/<session>  #/analysis[/<session>[/<clip>]]?metric=<key>&view=compare|video|3d  #/live?metric=<key>
 // (#/see3d/<session>, the old 3D screen, opens Analysis on its 3D view)
 function parse() {
@@ -67,7 +69,7 @@ const TABS = [
 ];
 
 // Must match API_VERSION in server.py. A mismatch means the server was started before an update.
-const API_VERSION = 19;
+const API_VERSION = 20;
 
 function useServerCheck() {
   const [stale, setStale] = useState(false);
@@ -122,6 +124,9 @@ export default function App() {
   else if (a === "analysis" || a === "see3d") {
     const view = a === "see3d" ? "3d" : query.get("view");
     screen = <Analysis key={`${b}/${c}`} session={b} clip={c} metric={query.get("metric")} view={view} />;
+    tab = "analysis";
+  } else if (a === "add") {
+    screen = <AddSwing session={b} />;
     tab = "analysis";
   } else if (a === "range") {
     screen = <Range tabBar={<TabBar tab="range" />} />;

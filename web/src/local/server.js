@@ -14,8 +14,9 @@ import { adapt, ballsIn, BUCKETS, build, chooseFocus, focusFor, summarize } from
 import { METRICS, roundScore, score, urgencyRaw } from "../engine/scoring.js";
 
 /** Must match API_VERSION in routes/common.py and web/src/App.jsx. */
-export const API_VERSION = 19;
+export const API_VERSION = 20;
 const NO_3D = "3D needs the Mac version of Swing Analyzer for now.";
+const MAX_CLIPS = 3; // as in routes/uploads.py
 const KEEP_VIDEOS = 6; // slow-motion clips are big, so the browser only keeps the newest ones
 
 /** An error with an HTTP-style status; api.js shows its message like the server's "detail". */
@@ -115,7 +116,11 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
 
   async function newSessionName() {
     const base = `${localDate(clock())}_range`;
-    const taken = new Set([...(await store.keys("sessions")), ...(await store.keys("ranges"))]);
+    const taken = new Set([
+      ...(await store.keys("sessions")),
+      ...(await store.keys("ranges")),
+      ...jobs.keys(),
+    ]);
     let n = base,
       k = 2;
     while (taken.has(n)) n = `${base}${k++}`;
@@ -169,9 +174,13 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
   // ------------------------------------------------------------ analysis of filmed swings (analyze.py)
   async function analyzeSession(name, files, job) {
     const results = [];
+    const taken = new Set();
     for (const [i, file] of files.entries()) {
       const k = i + 1;
-      const base = clipBase(file.name || `swing${k}`);
+      const stem = clipBase(file.name || `swing${k}`);
+      let base = stem;
+      for (let n = 2; taken.has(base.toLowerCase()); n++) base = `${stem}_${n}`; // phones repeat names
+      taken.add(base.toLowerCase());
       const raw = await readClip(file);
       const r = { ...raw, clip: file.name || base, swing_no: k, clip_base: base };
       delete r.images;
@@ -466,11 +475,14 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       }
       const latest = hist.length ? rescore(await store.get("sessions", hist[hist.length - 1].session)) : null;
       if (latest) latest.has_3d = false;
+      const running = [...jobs.entries()].filter(([, j]) => j.running).map(([n]) => n);
+      const rangeNames = new Set(await store.keys("ranges"));
       return {
         api_version: API_VERSION,
         history: hist,
         metrics: Object.entries(METRICS).map(([key, v]) => ({ key, label: v[0], phase: v[1], unit: v[2] })),
-        running: [...jobs.entries()].filter(([, j]) => j.running).map(([n]) => n),
+        running: running.filter((n) => rangeNames.has(n)),
+        adding: running.filter((n) => !rangeNames.has(n)),
         latest,
       };
     },
@@ -500,7 +512,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
           const count = s.swing_count || hist[n].swings;
           out.push({
             session: n,
-            kind: (count || 1) > 2 ? "full" : "analysis",
+            kind: (count || 1) > 3 ? "full" : "analysis",
             date: n.slice(0, 10),
             overall: sc ? sc.overall : hist[n].overall,
             swings: count,
@@ -590,6 +602,21 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       await store.put("ranges", name, { bucket, created: now(), plan: null });
       startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job));
       return { name };
+    },
+
+    /** Analyze 1-3 swings without a range session. */
+    async addSwings(files) {
+      const clips = [...files];
+      if (!clips.length) throw new HttpError(400, "Choose a video first");
+      if (clips.length > MAX_CLIPS) throw new HttpError(400, `Add up to ${MAX_CLIPS} videos at a time`);
+      const name = await newSessionName();
+      startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job));
+      return { name };
+    },
+
+    async addStatus(name) {
+      const s = await store.get("sessions", name);
+      return { ...status(name, !!s), skipped: (s?.swings || []).filter((w) => w.error).length };
     },
 
     async rangeFromSwings(item) {

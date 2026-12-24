@@ -29,9 +29,11 @@ PRO_POSE = read_json(os.path.join(ROOT, "data", "pro_pose.json"), {})
 
 @router.get("/api/overview")
 def overview():
-    """The Progress tab: every past session re-scored with today's rules, the latest session in
-    full, the metric list, running analyses, and the API version the app checks."""
+    """The Progress tab: every past session re-scored with today's rules, the latest session in full, the
+    metric list, the API version the app checks, and the analyses still running: range sessions, and
+    swings added on their own (adding)."""
     hist = read_json(os.path.join(SESSIONS, "history.json"), [])
+    is_range = lambda n: os.path.exists(os.path.join(sdir(n), "range.json"))
     running = [n for n, j in JOBS.items() if j.poll() is None]
     metrics = [{"key": k, "label": v[0], "phase": v[1], "unit": v[2]} for k, v in METRICS.items()]
     for h in hist:  # re-score stored medians with current rules
@@ -48,7 +50,8 @@ def overview():
         "api_version": API_VERSION,
         "history": hist,
         "metrics": metrics,
-        "running": running,
+        "running": [n for n in running if is_range(n)],
+        "adding": [n for n in running if not is_range(n)],
         "latest": latest,
     }
 
@@ -92,7 +95,7 @@ def history():
             out.append(
                 {
                     "session": n,
-                    "kind": "full" if (s.get("swing_count") or hist[n].get("swings", 1)) > 2 else "analysis",
+                    "kind": "full" if (s.get("swing_count") or hist[n].get("swings", 1)) > 3 else "analysis",
                     "date": n[:10],
                     "overall": sc["overall"] if sc else hist[n].get("overall"),
                     "swings": s.get("swing_count") or hist[n].get("swings"),

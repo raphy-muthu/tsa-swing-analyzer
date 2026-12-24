@@ -45,18 +45,24 @@ export default function Progress() {
   const L = data.latest;
   const ff = L?.score?.fix_first;
   const sessions = hist?.sessions || [];
+  const adding = data.adding?.[0]; // added on its own, not for a range session
+  const reading = adding || data.running?.[0];
   const oldest = sessions[sessions.length - 1];
   return (
     <Screen className="narrow g36" scrollRef={null}>
       {title(L && shortDate(L.name))}
-      {data.running?.length > 0 && (
-        <a className="d-card d-row" href="#/range" style={{ minHeight: 64, padding: "0 16px 0 20px" }}>
+      {reading && (
+        <a
+          className="d-card d-row"
+          href={adding ? `#/add/${encodeURIComponent(adding)}` : "#/range"}
+          style={{ minHeight: 64, padding: "0 16px 0 20px" }}
+        >
           <span className="d-steps">
             <i className="spin an-spin" style={{ display: "block" }} />
           </span>
           <span className="txt">
             <b>Reading your swings</b>
-            <span>{shortDate(data.running[0])}</span>
+            <span>{shortDate(reading)}</span>
           </span>
           <Chev />
         </a>
@@ -111,33 +117,56 @@ export default function Progress() {
           </div>
         </section>
       )}
-      <a
-        className="d-card d-row"
-        href="#/history"
-        style={{ minHeight: 64, padding: "0 16px 0 20px", borderRadius: 24 }}
-      >
-        <span aria-hidden="true" style={{ display: "grid" }}>
-          <Icon
-            name="clock"
-            width="24"
-            height="24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </span>
-        <span className="txt">
-          <b>Swing history</b>
-          <span>
-            {sessions.length
-              ? `${plural(sessions.length, "session")}, since ${shortDate(oldest.date)}`
-              : "No sessions yet"}
+      <div className="d-section">
+        <a
+          className="d-card d-row"
+          href="#/add"
+          style={{ minHeight: 64, padding: "0 16px 0 20px", borderRadius: 24 }}
+        >
+          <span aria-hidden="true" style={{ display: "grid" }}>
+            <Icon
+              name="plus"
+              width="24"
+              height="24"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
           </span>
-        </span>
-        <Chev />
-      </a>
+          <span className="txt">
+            <b>Add a swing</b>
+            <span>No range session needed</span>
+          </span>
+          <Chev />
+        </a>
+        <a
+          className="d-card d-row"
+          href="#/history"
+          style={{ minHeight: 64, padding: "0 16px 0 20px", borderRadius: 24 }}
+        >
+          <span aria-hidden="true" style={{ display: "grid" }}>
+            <Icon
+              name="clock"
+              width="24"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </span>
+          <span className="txt">
+            <b>Swing history</b>
+            <span>
+              {sessions.length
+                ? `${plural(sessions.length, "session")}, since ${shortDate(oldest.date)}`
+                : "No sessions yet"}
+            </span>
+          </span>
+          <Chev />
+        </a>
+      </div>
       <ReplayTour />
     </Screen>
   );

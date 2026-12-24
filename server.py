@@ -21,11 +21,11 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 mimetypes.add_type("application/wasm", ".wasm")  # MediaPipe runtime for the live check
 
-from routes import drills, models, sessions  # noqa: E402
+from routes import drills, models, sessions, uploads  # noqa: E402
 from routes import range as range_routes  # noqa: E402
 
 app = FastAPI(title="Swing Analyzer")
-for r in (sessions, drills, range_routes, models):
+for r in (sessions, uploads, drills, range_routes, models):
     app.include_router(r.router)
 
 

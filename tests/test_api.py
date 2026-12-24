@@ -167,6 +167,47 @@ def test_lines_over_the_video_come_from_the_saved_pose(client):
         assert client.get(f"{base}/{clip}/lines").status_code == 404
 
 
+def test_adding_a_swing_starts_an_analysis_with_no_range_session(client, monkeypatch):
+    """Added swings are analyzed on their own, and videos with the same name are both kept."""
+    from routes import uploads
+    from routes.common import SESSIONS
+
+    ran = []
+
+    class Job:
+        code = None
+
+        def __init__(self, cmd, **_):
+            ran.append(cmd)
+
+        def poll(self):
+            return self.code
+
+    monkeypatch.setattr(uploads.subprocess, "Popen", Job)
+    video = lambda n: [("clips", (name, b"v", "video/mp4")) for name in n]
+    name = client.post("/api/swings", files=video(["trim.mov", "Trim.MOV"])).json()["name"]
+    d = os.path.join(SESSIONS, name)
+    assert sorted(os.listdir(os.path.join(d, "clips"))) == ["Trim_2.MOV", "trim.mov"]
+    assert len(ran) == 1 and not os.path.exists(os.path.join(d, "range.json"))
+    assert client.get("/api/overview").json()["adding"] == [name]
+    assert client.get("/api/range").json()["current"] != name
+    url = f"/api/sessions/{name}/status"
+    assert client.get(url).json()["running"]
+    with open(os.path.join(d, "session.json"), "w") as f:
+        json.dump({"swings": [{"clip": "trim"}, {"clip": "Trim_2", "error": "no golfer"}]}, f)
+    Job.code = 0
+    got = client.get(url).json()
+    assert got["finished"] and got["skipped"] == 1
+    second = client.post("/api/swings", files=video(["a.mov"])).json()["name"]
+    assert second != name
+    Job.code = 1
+    assert client.get(f"/api/sessions/{second}/status").json()["failed"]
+    uploads.JOBS.clear()  # the server was restarted during the analysis
+    assert "stopped" in client.get(f"/api/sessions/{second}/status").json()["error"]
+    assert client.post("/api/swings", files=video("abcd")).status_code == 400
+    assert client.get("/api/sessions/nothing-here/status").status_code == 404
+
+
 def test_real_pro_photos_are_optional(client, tmp_path, monkeypatch):
     """A computer without the pro photos answers 404 (the app then draws the typical pro); with them, only
     photos in that pro's folder are served."""

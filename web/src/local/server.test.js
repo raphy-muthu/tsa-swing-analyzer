@@ -213,3 +213,16 @@ test("a swing's video is kept for the replay, and only the newest six are", asyn
   await assert.rejects(S.lines(name, "a"), (e) => e.status === 404);
   await assert.rejects(S.videoBlob(name, "a"), (e) => e instanceof HttpError && e.status === 404);
 });
+
+test("a swing added on its own counts toward progress and starts no range session", async () => {
+  const name = (await S.addSwings([clip("a.mov"), clip("a.mov"), clip("broken.mov")])).name;
+  assert.deepEqual((await S.overview()).adding, [name]);
+  assert.equal((await S.addStatus(name)).running, true);
+  await S.idle();
+  const st = await S.addStatus(name);
+  assert.ok(st.finished && st.skipped === 1);
+  assert.equal((await S.session(name)).swing_count, 2); // two videos with one name are both kept
+  assert.equal((await S.rangeCurrent()).current, null);
+  assert.equal((await S.overview()).latest.name, name);
+  await assert.rejects(S.addSwings([1, 2, 3, 4].map(() => clip())), (e) => e.status === 400);
+});

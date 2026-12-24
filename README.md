@@ -119,7 +119,7 @@ swing/            the analysis engine (no web code)
 analyze.py        analyze a session folder (run by the server)
 checkin.py        score one check swing on one metric
 server.py         web server: serves the app, mounts the API routes
-routes/           API endpoints: sessions, drills, range, models, common helpers
+routes/           API endpoints: sessions, uploads, drills, range, models, common helpers
 web/src/          the phone app (React + Vite)
   App.jsx           routes and tab bar
   screens/          Progress, Range, Drills, Session, History, Analysis, SwingCam, LiveCheck

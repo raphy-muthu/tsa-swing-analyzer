@@ -4,10 +4,8 @@ Flow: POST /api/range (film) or /api/range/from-swings or /api/range/practice (r
 -> GET /api/range/{name} until the plan is built -> progress per block -> check swing -> finish.
 """
 
-import datetime
 import json
 import os
-import re
 import subprocess
 import sys
 from typing import List
@@ -18,7 +16,6 @@ from swing import range as RG
 
 from .common import (
     CT,
-    JOBS,
     METRICS,
     ROOT,
     SESSIONS,
@@ -40,41 +37,10 @@ from .common import (
     style,
     with_media,
 )
+from .uploads import new_session_name, save_clips, start_analysis, status
 
 router = APIRouter()
 RANGE_CHECK_JOBS = {}  # session name -> running checkin.py process for its check swing
-
-
-def status(name: str):
-    """Progress of the analyze.py job for a range session (read by GET /api/range/{name})."""
-    n = safe(name)
-    d = sdir(n)
-    text = (
-        open(os.path.join(d, "run.log"), errors="replace").read()
-        if os.path.exists(os.path.join(d, "run.log"))
-        else ""
-    )
-    lines = [
-        l
-        for l in text.splitlines()
-        if not re.match(r"^(W0000|I0000|INFO:|WARNING)", l) and "feedback" not in l
-    ]
-    m = re.findall(r"^\[(\d+)/(\d+)\]", "\n".join(lines), re.M)
-    job = JOBS.get(n)
-    running = job is not None and job.poll() is None
-    failed = job is not None and job.poll() not in (None, 0)
-    done = os.path.exists(os.path.join(d, "session.json")) and not running
-    error = None
-    if failed:
-        error = next((l for l in reversed(lines) if l.strip()), "Analysis stopped unexpectedly")
-    return {
-        "running": running,
-        "finished": done and not failed,
-        "failed": failed,
-        "error": error,
-        "done": int(m[-1][0]) if m else 0,
-        "total": int(m[-1][1]) if m else 0,
-    }
 
 
 def valid_bucket(bucket):
@@ -159,65 +125,11 @@ async def range_create(clips: List[UploadFile] = File(...), bucket: str = Form("
     """Start a range session from 1-2 filmed swings: save the clips and start analyze.py in
     fast (range) mode. The app then polls GET /api/range/{name} until the plan is ready."""
     bucket = valid_bucket(bucket)
-    base = f"{datetime.date.today().isoformat()}_range"
-    n, k = base, 2
-    while os.path.exists(os.path.join(SESSIONS, n)):
-        n, k = f"{base}{k}", k + 1
-    d = sdir(n)
-    os.makedirs(os.path.join(d, "clips"), exist_ok=True)
-    for f in clips[:2]:
-        with open(os.path.join(d, "clips", os.path.basename(f.filename or "clip.mov")), "wb") as out:
-            while chunk := await f.read(1 << 20):
-                out.write(chunk)
+    n = new_session_name()
+    await save_clips(n, clips[:2])
     save_range(n, {"bucket": bucket, "created": now(), "plan": None})
-    log = open(os.path.join(d, "run.log"), "w")
-    JOBS[n] = subprocess.Popen(
-        [
-            sys.executable,
-            "analyze.py",
-            d,
-            "--no-clap",
-            "--no-framing",
-            "--fast",
-            "--model",
-            os.path.join(ROOT, "pose_landmarker_heavy.task"),
-        ],
-        cwd=ROOT,
-        stdout=log,
-        stderr=subprocess.STDOUT,
-    )
+    start_analysis(n)
     return {"name": n}
-
-
-@router.get("/api/swings")
-def swings_list():
-    """Every analyzed swing, newest first, so a range session can reuse earlier swings."""
-    out = []
-    for n in os.listdir(SESSIONS):
-        d = os.path.join(SESSIONS, n, "results")
-        if not os.path.isdir(d):
-            continue
-        for f in os.listdir(d):
-            if not f.endswith(".json"):
-                continue
-            r = rescore(read_json(os.path.join(d, f)))
-            if not r or "score" not in r:
-                continue
-            ff = r["score"]["fix_first"]
-            out.append(
-                {
-                    "session": n,
-                    "clip": f[:-5],
-                    "swing_no": r.get("swing_no"),
-                    "overall": r["score"]["overall"],
-                    "fix_first": ff["label"] if ff else None,
-                    "image": (r.get("images") or {}).get("setup"),
-                    "reused": bool(r.get("reused_from")),
-                }
-            )
-    out = [x for x in out if not x["reused"]]  # don't list copies made by earlier reuse
-    out.sort(key=lambda x: (natural(x["session"]), natural(x["clip"])), reverse=True)
-    return {"swings": out}
 
 
 @router.post("/api/range/from-swings")
@@ -261,10 +173,7 @@ def reuse_swings(picks, bucket, extra=None):
         if r is None:
             raise HTTPException(404, f"Swing not found: {pk['session']} / {pk['clip']}")
         docs.append((pk, r))
-    base = f"{datetime.date.today().isoformat()}_range"
-    n, k = base, 2
-    while os.path.exists(os.path.join(SESSIONS, n)):
-        n, k = f"{base}{k}", k + 1
+    n = new_session_name()
     d = sdir(n)
     for sub in ("results", "images"):
         os.makedirs(os.path.join(d, sub), exist_ok=True)

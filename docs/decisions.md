@@ -132,6 +132,10 @@ separate process per analysis. The engine can change without touching the app.
 **Design in Claude Design first.** Screens were designed as HTML prototypes (`docs/design/`)
 before being built, then tested on a phone in Safari.
 
+**Swings can be added without a range session.** Add a swing (Analysis and Progress tabs) runs the same analysis
+with no bucket and no plan. It counts toward Progress like a range swing. The app follows one golfer, whoever is
+using it, so it never asks whose swing it is.
+
 ## Dropped
 
 - **10-swing Full analysis** (removed Dec 2): range sessions with 1-2 swings became the only way to film.

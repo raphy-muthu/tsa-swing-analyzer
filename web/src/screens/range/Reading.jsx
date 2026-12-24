@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { Gear } from "../../kit.jsx";
 
 export const STEPS = ["Finding the swing", "Finding address", "Measuring your body", "Comparing with pros"];
-export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
+/** gear: the "Get ready" list (range sessions). onEarlier: offers earlier swings when these can't be read. */
+export function Reading({ s, local, tabBar, onAgain, onEarlier, gear = true, againLabel = "Film again" }) {
   const [k, setK] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setK((x) => (x >= 3 ? (clearInterval(t), x) : x + 1)), 1100);
@@ -38,7 +39,7 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
               !
             </span>
             <h1 className="d-title" style={{ lineHeight: 1.08 }}>
-              Couldn't read your swings
+              {gear ? "Couldn't read your swings" : "Couldn't read the swing"}
             </h1>
             <p className="d-body">
               Keep your whole body and the club in frame, from before you set up until after your finish.
@@ -46,11 +47,13 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
           </div>
           <div className="d-section" style={{ gap: 4 }}>
             <button className="d-btn" onClick={onAgain}>
-              Film again
+              {againLabel}
             </button>
-            <button className="d-btn ghost" onClick={onEarlier}>
-              Use earlier swings
-            </button>
+            {onEarlier && (
+              <button className="d-btn ghost" onClick={onEarlier}>
+                Use earlier swings
+              </button>
+            )}
           </div>
         </div>
         {tabBar}
@@ -70,7 +73,7 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
               Swing {Math.min(done + 1, total)} of {total}
             </span>
           )}
-          <h1 className="d-title">Reading your swings</h1>
+          <h1 className="d-title">{gear ? "Reading your swings" : "Reading the swing"}</h1>
         </div>
         <div
           style={{
@@ -90,7 +93,7 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
               playsInline
               autoPlay
               loop
-              aria-label="Your swing being read"
+              aria-label="The swing being read"
               style={{ display: "block", maxWidth: "100%", maxHeight: 280, opacity: 0.6 }}
             />
           )}
@@ -136,12 +139,12 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier }) {
           style={{ padding: "16px 18px", borderRadius: 22, flex: "none" }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-            <b style={{ fontSize: 17, fontWeight: 800 }}>Get ready</b>
+            <b style={{ fontSize: 17, fontWeight: 800 }}>{gear ? "Get ready" : "Time left"}</b>
             <span className="d-sub">
               {left > 5 ? `About ${Math.ceil(left / 5) * 5} s left` : "Almost done"}
             </span>
           </div>
-          <Gear gear={["club", "balls", "bag"]} label={null} />
+          {gear && <Gear gear={["club", "balls", "bag"]} label={null} />}
         </section>
       </div>
       {tabBar}
