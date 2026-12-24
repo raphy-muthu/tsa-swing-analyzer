@@ -28,7 +28,7 @@ from swing import plan as planner  # noqa: E402
 from swing import practice as P  # noqa: E402
 from swing.scoring import METRICS, load_ranges  # noqa: E402,F401  (METRICS re-exported for the routes)
 
-API_VERSION = 18  # bump when the API's response shapes change; must match web/src/App.jsx
+API_VERSION = 19  # bump when the API's response shapes change; must match web/src/App.jsx
 JOBS = {}  # session name -> running analyze.py process
 PRACTICE = os.path.join(SESSIONS, "practice.json")
 MEDIA = os.path.join(ROOT, "media")  # drill demo images/videos: media/<drill id>.<ext>

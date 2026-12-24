@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
 import { flipped } from "./flip.js";
-import { ankles, ballAt, chest, frameBoth, hands, headPt, hip, place, toes } from "./framing.js";
+import { ankles, BONES, ballAt, chest, frameBoth, hands, headPt, hip, place, toes } from "./framing.js";
 import { showValue } from "./screens/analysis/moments.js";
 
 // Your swing photo at one position with three line layers on top: You (white), You at address
@@ -32,24 +32,6 @@ export const PHASE_OF = {
 };
 // the plane photos are the hands-at-hip-height frames; swings analyzed before them fall back to top/impact
 const FALLBACK = { plane_back: "top", plane_down: "impact" };
-const BONES = [
-  [11, 12],
-  [11, 13],
-  [13, 15],
-  [12, 14],
-  [14, 16],
-  [11, 23],
-  [12, 24],
-  [23, 24],
-  [23, 25],
-  [25, 27],
-  [24, 26],
-  [26, 28],
-  [27, 31],
-  [28, 32],
-  [27, 29],
-  [28, 30],
-];
 const ok = (p) => p && [0, 11, 12, 23, 24, 31, 32].every((i) => p[i]);
 
 let PRO = null; // pro poses, fetched once

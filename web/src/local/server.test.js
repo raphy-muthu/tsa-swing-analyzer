@@ -23,6 +23,7 @@ async function fakeAnalyze(file) {
   return {
     ...r,
     fps: 60,
+    lines: { size: [10, 10], ms: [0], points: [[]], plane: null },
     images: { setup: new Blob(["s"]), top: new Blob(["t"]), impact: new Blob(["i"]) },
     keypoints: { setup: kp, top: kp, impact: kp },
     crops: { setup: [0, 0, 10, 10], top: [0, 0, 10, 10], impact: [0, 0, 10, 10] },
@@ -204,8 +205,11 @@ test("a swing's video is kept for the replay, and only the newest six are", asyn
   const name = await film([clip("a.mov")]);
   assert.equal((await S.swing(name, "a")).has_video, true);
   assert.equal(await (await S.videoBlob(name, "a")).text(), "video");
+  assert.deepEqual((await S.lines(name, "a")).size, [10, 10]);
+  assert.equal((await S.store.get("results", `${name}/a`)).lines, undefined); // kept once, with the video
   for (let i = 0; i < 6; i++) await film([clip("b.mov")]);
   assert.equal((await S.store.keys("videos")).length, 6);
   assert.equal((await S.swing(name, "a")).has_video, false);
+  await assert.rejects(S.lines(name, "a"), (e) => e.status === 404);
   await assert.rejects(S.videoBlob(name, "a"), (e) => e instanceof HttpError && e.status === 404);
 });

@@ -6,7 +6,7 @@
 //   results   "<session>/<clip>" -> one swing's result (results/<clip>.json)
 //   ranges    session name -> range session state (range.json)
 //   images    "<session>/<file>" -> phase photo (JPEG Blob)
-//   videos    "<session>/<clip>" -> {blob, at}: the swing's video, for the replay (newest ones only)
+//   videos    "<session>/<clip>" -> {blob, lines, at}: the swing's video and body lines, for the replay (newest ones only)
 //   kv        "history" -> [history rows], "practice" -> {seen_drills, range_ladders}
 
 export const TABLES = ["sessions", "results", "ranges", "images", "videos", "kv"];

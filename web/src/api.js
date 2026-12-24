@@ -171,6 +171,11 @@ export const api = {
     (name, clip) => get(`/api/sessions/${enc(name)}/swings/${enc(clip)}/3d`),
     (S, name, clip) => S.swing3d(name, clip),
   ),
+  /** Your body in every frame of a swing's video: {size, ms, points, plane}. */
+  lines: call(
+    (name, clip) => get(`/api/sessions/${enc(name)}/swings/${enc(clip)}/lines`),
+    (S, name, clip) => S.lines(name, clip),
+  ),
   /** URL of a swing's video. In the browser it is a blob: URL, which the caller must revoke. */
   videoUrl: call(
     async (name, clip) => `/api/sessions/${enc(name)}/swings/${enc(clip)}/video`,

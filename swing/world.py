@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 from scipy.signal import savgol_filter
 
+from . import club3d
 from .data import SWAP
 
 
@@ -136,6 +137,12 @@ def export(path, r, pxm, model):
         "finish": len(a) - 1,
     }
     a = canonical(clean(a, fps_eff), r["lefty"], events["address"])
+    where = {k: events[k] for k in club3d.PARTS}
+    try:
+        stick = club3d.for_golfer(path, r, pxm, a, frames, where)
+    except Exception as ex:  # the club is extra: never lose the 3D body over it
+        print(f"  club in 3D skipped: {ex!r}")
+        stick = {}
     return {
         "id": r["clip_base"],
         "player": "You",
@@ -144,4 +151,5 @@ def export(path, r, pxm, model):
         "joints": 33,
         "events": {**events, "real_fps": round(fps_eff, 3)},
         "frames": np.round(a, 4).reshape(len(a), -1).tolist(),
+        **stick,
     }

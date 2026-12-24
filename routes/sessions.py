@@ -5,6 +5,8 @@ import os
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
+from swing import club3d, track
+
 from .common import (
     API_VERSION,
     JOBS,
@@ -154,13 +156,25 @@ def video(name: str, clip: str):
     return FileResponse(p, media_type="video/webm" if webm else "video/mp4")
 
 
+@router.get("/api/sessions/{name}/swings/{clip}/lines")
+def swing_lines(name: str, clip: str):
+    """The body in every frame of one swing, drawn over its video (swing/track.py)."""
+    d, clip = os.path.join(sdir(name), "results"), os.path.basename(clip)
+    r = read_json(os.path.join(d, clip + ".json")) or {}
+    p = track.pose_file(d, clip, r)
+    doc = track.lines(p, r) if p else None
+    if doc is None:
+        raise HTTPException(404, "No body lines saved for this swing")
+    return doc
+
+
 @router.get("/api/sessions/{name}/swings/{clip}/3d")
 def swing_3d_one(name: str, clip: str):
     """The 3D stick figure of one swing."""
     p = swing_3d_path(name, clip)
     if not p:
         raise HTTPException(404, "No 3D for this swing. Analyze it again to make one.")
-    return FileResponse(p, media_type="application/json")
+    return club3d.add_expected(read_json(p))
 
 
 @router.get("/api/pro-3d/{pid}")
@@ -169,7 +183,7 @@ def pro_3d_one(pid: str):
     p = os.path.join(ROOT, "data", "pros3d", f"{os.path.basename(pid)}.json")
     if not os.path.exists(p):
         raise HTTPException(404, "No 3D for this pro")
-    return FileResponse(p, media_type="application/json")
+    return club3d.add_expected(read_json(p))
 
 
 @router.get("/api/pro-3d")

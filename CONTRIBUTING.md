@@ -72,6 +72,8 @@ Three layers. The engine can change without a change to the app.
 | `swing/metrics.py` | the 13 measurements (torso lengths and degrees) |
 | `swing/club.py` | swing plane from the club shaft (optional measurements) |
 | `swing/scoring.py` | `METRICS` table, `urgency()`, style discount, fix-first ranking |
+| `swing/track.py` | the body in every frame of a swing, for the lines and live numbers over the video replay |
+| `swing/club3d.py` | the club in the 3D view: the typical pro's, corrected where your own shaft shows (never scored) |
 | `swing/style.py`, `world.py` | the 5 most similar tour pros, using 3D pose |
 | `swing/plan.py` | second-person headlines and drills for the HTML reports |
 | `swing/practice.py` | 6 fault families, 4-rung drill ladders (Hold, Slow, 70%, Full), gear |
@@ -103,6 +105,7 @@ To rebuild it (needs the GolfDB video, about an hour), run from the repository r
 bash tools/reference/run_step1.sh                # download clips, run pose on each one
 python -m tools.reference.build_ranges           # data/ranges.json
 python -m tools.reference.build_pro3d            # data/pro_3d.json for the 3D view
+python -m tools.reference.build_pro_club         # then the pro's club: data/pro_club.json, and into pro_3d.json
 python -m tools.reference.build_pro_photos       # data/pros/: real pros for Compare. Never commit or publish these
 python -m tools.reference.eval_phases            # phase accuracy against GolfDB labels
 ```

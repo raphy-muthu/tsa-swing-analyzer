@@ -34,10 +34,8 @@ export function prep(doc, refTorso) {
   const club = doc.club ? doc.club.map((c) => c && {
     g: new THREE.Vector3(c[0] * k, c[1] * k - floor, c[2] * k), h: new THREE.Vector3(c[3] * k, c[4] * k - floor, c[5] * k),
   }) : null;
-  return { id: doc.id, player: doc.player, n: pts.length, fps: doc.fps, ev: evs, pts, torso: torso * k, club, seen: doc.club_seen || null, height: doc.model_height || null, realFps };
+  return { id: doc.id, player: doc.player, n: pts.length, fps: doc.fps, ev: evs, pts, torso: torso * k, club, height: doc.model_height || null, realFps };
 }
-
-   // false = club not visible there (filled in)
 
 // swing time s in [0,3]: 0 address, 1 top, 2 impact, 3 finish  <->  fractional frame
 export function frameOf(sw, s) {
@@ -57,7 +55,32 @@ export function poseAt(sw, f) {
   const a = Math.max(0, Math.min(sw.n - 1, Math.floor(f))), b = Math.min(sw.n - 1, a + 1), u = f - a;
   const pa = sw.pts[a], pb = sw.pts[b], out = [];
   for (const j in pa) out[j] = pa[j].clone().lerp(pb[j], u);
+  if (sw.club) out.club = clubAt(sw.club[a], sw.club[b], u);
   return out;
+}
+// Both hands are on the club, but one camera can put them 40 cm apart in depth. Bring the palms onto the grip
+// (lead hand on top); the wrists go with them and the elbows half as far. For drawing only.
+export function holdClub(sw) {
+  if (!sw.club) return sw;
+  const pts = sw.pts.map((p, k) => {
+    const c = sw.club[k];
+    if (!c) return p;
+    const o = p.slice(), d = c.h.clone().sub(c.g).normalize();
+    for (const [elbow, wrist, palm, along] of [[13, 15, 19, -0.04], [14, 16, 20, 0.04]]) {
+      const move = c.g.clone().addScaledVector(d, along).sub(p[palm]);
+      o[palm] = p[palm].clone().add(move); o[wrist] = p[wrist].clone().add(move);
+      o[elbow] = p[elbow].clone().addScaledVector(move, 0.5);
+    }
+    return o;
+  });
+  return { ...sw, pts, _pm: null };
+}
+// between two frames the club turns; it must not get shorter on the way
+export function clubAt(a, b, u) {
+  if (!a || !b) return a || b || null;
+  const g = a.g.clone().lerp(b.g, u), da = a.h.clone().sub(a.g), db = b.h.clone().sub(b.g);
+  const len = da.length() + (db.length() - da.length()) * u;
+  return { g, h: g.clone().addScaledVector(da.normalize().lerp(db.normalize(), u).normalize(), len) };
 }
 
 // ---------------------------------------------------------------- stage + rigs
@@ -111,6 +134,10 @@ export function makeRig(scene, { ghost = false, color = 0x8fb8ff, offset = [0, 0
   const joints = JOINTS.map((j) => { const m = new THREE.Mesh(sph, mat()); m.scale.setScalar(0.037); m.userData = { j }; group.add(m); return m; });
   const head = new THREE.Mesh(sph, mat()); head.scale.set(0.1, 0.12, 0.1); head.userData = { j: HEAD }; group.add(head);
   const neck = new THREE.Mesh(cyl, mat()); neck.userData = { i: HEAD, j: HEAD }; group.add(neck);
+  // the club: grip end just above the hands, shaft, and a driver head
+  const steel = (hex) => { const m = mat(); if (!ghost) { m.color.setHex(hex); m.roughness = 0.35; } else m.opacity = 0.5; return m; };
+  const shaft = new THREE.Mesh(cyl, steel(0xaeb8c0)), clubhead = new THREE.Mesh(sph, steel(0x2f3a42));
+  clubhead.scale.set(0.055, 0.032, 0.05); group.add(shaft, clubhead);
   const up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3();
   const setBone = (m, a, b, r) => {
     tmp.subVectors(b, a); const len = tmp.length() || 1e-6;
@@ -123,6 +150,12 @@ export function makeRig(scene, { ghost = false, color = 0x8fb8ff, offset = [0, 0
       for (const m of joints) m.position.copy(p[m.userData.j]);
       head.position.copy(p[HEAD]);
       const sh = mid(p[11], p[12]); setBone(neck, sh, p[HEAD].clone().lerp(sh, 0.35), 0.035);
+      shaft.visible = clubhead.visible = !!p.club;
+      if (p.club) {
+        const { g, h } = p.club;
+        setBone(shaft, g.clone().lerp(h, -0.1), h, 0.009);
+        clubhead.position.copy(h); clubhead.quaternion.copy(shaft.quaternion);
+      }
     },
     // tone per joint id: {11:"bad", ...}; bones take the worse of their two ends
     heat(tones) {

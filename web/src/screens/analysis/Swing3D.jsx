@@ -5,6 +5,7 @@ import { Shim } from "../../kit.jsx";
 import {
   VIEWS,
   frameOf,
+  holdClub,
   jointTone,
   makeRig,
   makeStage,
@@ -63,7 +64,7 @@ export default function Swing3D({ swing, from, metric, target, onMoment }) {
   const sw = useMemo(() => {
     if (!you || !pro) return null;
     const y = prep(you);
-    return { you: y, pro: retarget(prep(pro), y), key: pro.id };
+    return { you: holdClub(y), pro: holdClub(retarget(prep(pro), y)), key: pro.id };
   }, [you, pro]);
   const have = pros.filter((p) => !missing.includes(p.id));
 
@@ -88,7 +89,7 @@ export default function Swing3D({ swing, from, metric, target, onMoment }) {
       ) : (
         <Shim h="min(44vh, 400px)" r={24} />
       )}
-      {have.length > 0 && (
+      {sw && have.length > 0 && (
         <section className="d-section g8">
           <h3 className="d-eyebrow">COMPARE WITH</h3>
           <div className="d-chips" role="radiogroup" aria-label="Compare with">
@@ -110,7 +111,8 @@ export default function Swing3D({ swing, from, metric, target, onMoment }) {
         </section>
       )}
       <p className="d-fine" style={{ margin: 0 }}>
-        Built from one camera, so depth is an estimate. Drag to turn it.
+        Built from one camera, so depth is an estimate, and so is the club where the camera can't see it. Drag
+        to turn it.
       </p>
     </>
   );

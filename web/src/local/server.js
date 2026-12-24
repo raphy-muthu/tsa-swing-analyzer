@@ -14,7 +14,7 @@ import { adapt, ballsIn, BUCKETS, build, chooseFocus, focusFor, summarize } from
 import { METRICS, roundScore, score, urgencyRaw } from "../engine/scoring.js";
 
 /** Must match API_VERSION in routes/common.py and web/src/App.jsx. */
-export const API_VERSION = 18;
+export const API_VERSION = 19;
 const NO_3D = "3D needs the Mac version of Swing Analyzer for now.";
 const KEEP_VIDEOS = 6; // slow-motion clips are big, so the browser only keeps the newest ones
 
@@ -80,7 +80,8 @@ function medianMetrics(docs) {
  * @param {object} opts
  * @param {import("./store.js").Store} opts.store
  * @param {(file: Blob & {name?: string}, o: {fast: boolean}) => Promise<object>} [opts.analyze]
- *   reads one video: the fields of analyzePose() plus images {phase: Blob}, keypoints, crops
+ *   reads one video: the fields of analyzePose() plus images {phase: Blob}, keypoints, crops,
+ *   and lines (the body in every frame, for the replay)
  * @param {object} [opts.ranges] the pro ranges (data/ranges.json)
  * @param {() => Date} [opts.clock] the time now (tests pass a fixed clock)
  */
@@ -132,15 +133,15 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
     return names;
   }
 
-  /** Keep a swing's video for the replay. A full disk loses the replay, never the analysis. */
-  async function saveVideo(session, clip, file) {
+  /** Keep a swing's video, and the body lines drawn over it, for the replay. A full disk loses the replay, never the analysis. */
+  async function saveVideo(session, clip, file, lines) {
     try {
       const old = [];
       for (const key of await store.keys("videos")) old.push([key, (await store.get("videos", key)).at]);
       old.sort((a, b) => b[1] - a[1]);
       for (const [key] of old.slice(KEEP_VIDEOS - 1)) await store.del("videos", key);
       const at = Math.max(clock().getTime(), (old[0]?.[1] ?? 0) + 1);
-      await store.put("videos", `${session}/${clip}`, { blob: file, at });
+      await store.put("videos", `${session}/${clip}`, { blob: file, lines, at });
     } catch {
       /* out of space: the Analysis tab says there is no video */
     }
@@ -174,13 +175,14 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       const raw = await readClip(file);
       const r = { ...raw, clip: file.name || base, swing_no: k, clip_base: base };
       delete r.images;
+      delete r.lines;
       if (!r.error) {
         r.images = await saveImages(name, base, raw.images);
         r.joints = Object.fromEntries(
           Object.entries(P.JOINT).map(([m, j]) => [m, r.lefty ? swapSide(j) : j]),
         );
         await store.put("results", `${name}/${base}`, r);
-        await saveVideo(name, base, file);
+        await saveVideo(name, base, file, raw.lines);
       }
       results.push(r);
       job.done = k;
@@ -526,6 +528,12 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       const v = await store.get("videos", `${name}/${clip}`);
       if (!v) throw new HttpError(404, "No video saved for this swing");
       return v.blob;
+    },
+
+    lines: async (name, clip) => {
+      const v = await store.get("videos", `${name}/${clip}`);
+      if (!v?.lines) throw new HttpError(404, "No body lines saved for this swing");
+      return v.lines;
     },
 
     async swings() {

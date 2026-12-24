@@ -67,7 +67,7 @@ const TABS = [
 ];
 
 // Must match API_VERSION in server.py. A mismatch means the server was started before an update.
-const API_VERSION = 18;
+const API_VERSION = 19;
 
 function useServerCheck() {
   const [stale, setStale] = useState(false);

@@ -9,6 +9,25 @@ const PRO_EVENT = {
   plane_back: "mid_backswing",
   plane_down: "mid_downswing",
 };
+/** Which joints the lines connect. */
+export const BONES = [
+  [11, 12],
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+  [23, 25],
+  [25, 27],
+  [24, 26],
+  [26, 28],
+  [27, 31],
+  [28, 32],
+  [27, 29],
+  [28, 30],
+];
 const mid = (p, a, b) => [(p[a][0] + p[b][0]) / 2, (p[a][1] + p[b][1]) / 2];
 export const hip = (p) => mid(p, 23, 24);
 export const chest = (p) => mid(p, 11, 12);

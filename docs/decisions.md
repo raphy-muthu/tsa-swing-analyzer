@@ -93,6 +93,19 @@ body part).
 
 ## Visuals
 
+**The club in 3D is a model, not a measurement.** One camera can't see how far a club points away from it, but
+a club has a fixed length and only turns one way in each part of the swing, so its visible length gives the
+angle. The typical pro's club pools shaft sightings from 193 tour swings. At the top and the finish few of
+those show the shaft, so the angle there was read by eye from 24 of them. A golfer gets the pro's club in their
+own hands, with its slope corrected wherever their own shaft shows. When it turns is still the pro's timing, so
+it can be a few frames off in the downswing. It is never used for scores.
+
+**The lines on the video replay reuse the saved pose.** Analyzing a swing already saves the body in every frame it
+read, so the replay draws that and older swings get lines too. The live numbers come from the same points and the
+same formulas as the scores, so at setup, the top and impact they match the list below the video. They are not
+colored good or bad: the tour ranges only exist at those three moments. The tracker smooths fast movement, so the arms trail
+the real hands by a few frames in the backswing and downswing; the lines are not shifted to hide that.
+
 **From pose data, not filmed demos.** The "You vs. a typical pro" photo overlay and the right/wrong
 drill diagrams are drawn from the median pro skeleton (`data/pro_pose.json`). Every drill gets a
 picture without filming 33 demos.

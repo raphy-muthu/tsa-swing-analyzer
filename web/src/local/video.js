@@ -91,6 +91,15 @@ async function readPose(v, lm, t0, t1, onFrame) {
   return { px, ts, W, H };
 }
 
+/** The body in every frame, for the replay (the same shape as swing/track.py). No plane: the club isn't
+ * found in the browser. */
+const linesOf = ({ ts, W, H }, filled) => ({
+  size: [W, H],
+  ms: ts.map((t) => Math.round(t * 10) / 10),
+  points: filled.map((p) => p.flatMap(([x, y]) => [+(x / W).toFixed(4), +(y / H).toFixed(4)])),
+  plane: null,
+});
+
 /** Port of report.crop_box: the body with room above the head for the club, 0.9 wide per 1 tall. */
 export function cropBox(W, H, p, aspect = 0.9) {
   const ok = p.filter((q) => Number.isFinite(q[0]));
@@ -137,7 +146,7 @@ async function frameAssets(v, tMs, p, height = 900) {
  * @param {string} o.model URL of the pose model file
  * @param {boolean} [o.fast] read only from 2.2 s before to 0.9 s after the impact click (range mode)
  * @param {(done: number, total: number) => void} [o.onFrame] progress while reading frames
- * @returns {Promise<object>} analyzePose()'s result plus images {phase: Blob}, keypoints, crops;
+ * @returns {Promise<object>} analyzePose()'s result plus images {phase: Blob}, keypoints, crops, lines;
  *   or {error} when the swing can't be measured
  */
 export async function analyzeVideo(file, { ranges, model, fast = true, onFrame }) {
@@ -161,6 +170,7 @@ export async function analyzeVideo(file, { ranges, model, fast = true, onFrame }
     if (r.error) return { error: r.error };
     const filled = fillNans(pose.px);
     const out = { ...r, fps: SAMPLE_FPS, stride: 1, plane: {}, images: {}, keypoints: {}, crops: {} };
+    out.lines = linesOf(pose, filled);
     for (const [ph, ev] of PHASES) {
       const i = r.events[ev];
       const a = await frameAssets(v, pose.ts[i], filled[i]);

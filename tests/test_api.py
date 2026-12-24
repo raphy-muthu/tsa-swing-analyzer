@@ -136,6 +136,37 @@ def test_swing_video_and_3d(client):
     assert client.get(f"{base}/gone").json()["has_video"] is False
 
 
+def test_lines_over_the_video_come_from_the_saved_pose(client):
+    """The replay's body lines: the pose file this result came from (not the one of an earlier try), as shares
+    of the picture; 404 when there is none."""
+    import numpy as np
+
+    from routes.common import SESSIONS
+
+    d = os.path.join(SESSIONS, "2026-12-23_lines", "results")
+    os.makedirs(d)
+    px = np.full((4, 33, 3), 50.0)
+    px[1] = np.nan  # a missed frame is filled in
+    for tag, t0 in (("_fast", 900.0), ("_full", 0.0)):
+        px[0, 0, 0] = t0
+        np.savez(os.path.join(d, f"a_pose_s1{tag}.npz"), px=px, ts=t0 + np.arange(4) * 10, wh=(100, 200))
+    r = {
+        "events": {"address": 2},
+        "event_ms": {"address": 20.0},
+        "plane": {"address": {"p0": [10, 20]}, "ball": [50, 100]},
+    }
+    for clip, doc in (("a", r), ("b", r), ("old", {})):
+        with open(os.path.join(d, clip + ".json"), "w") as f:
+            json.dump(doc, f)
+    base = "/api/sessions/2026-12-23_lines/swings"
+    got = client.get(f"{base}/a/lines").json()
+    assert got["size"] == [100, 200] and got["ms"] == [0, 10, 20, 30]
+    assert len(got["points"]) == 4 and got["points"][1][:4] == [0.25, 0.25, 0.5, 0.25]
+    assert got["plane"] == [[0.1, 0.1], [0.5, 0.5]]
+    for clip in ("b", "old", "nothing"):
+        assert client.get(f"{base}/{clip}/lines").status_code == 404
+
+
 def test_real_pro_photos_are_optional(client, tmp_path, monkeypatch):
     """A computer without the pro photos answers 404 (the app then draws the typical pro); with them, only
     photos in that pro's folder are served."""
