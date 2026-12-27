@@ -397,14 +397,14 @@ FINISH_STEPS = [
 ]
 
 
-def headline(m):
+def headline(m: dict) -> str:
     """The one-line, second-person headline for a scored metric, e.g. "Your hips move toward the
     ball through impact." Falls back to the metric's issue text."""
     side = -1 if m["value"] < m["p15"] else 1
     return HEADLINES.get((m["key"], side), (m["issue"] or m["label"]).capitalize() + ".")
 
 
-def practice_steps(key, side):
+def practice_steps(key: str, side: int) -> list:
     """Drill steps (name, dose, cue, how, minutes) for a fault and its direction, then the
     finishing steps that take the feel to full speed."""
     _, drills = DRILLS.get((key, side), ("", []))
@@ -417,7 +417,7 @@ def practice_steps(key, side):
     return steps + FINISH_STEPS
 
 
-def build_plan(score):
+def build_plan(score: dict) -> dict:
     """Fix-first fault plus the second-worst ('up next'), each with headline and practice steps."""
     by_key = {m["key"]: m for m in score["metrics"]}
     ranked = [by_key[k] for k in score["ranked"]]

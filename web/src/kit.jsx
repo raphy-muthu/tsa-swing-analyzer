@@ -103,6 +103,34 @@ export function Tags({ label = "Causes", items, big }) {
   );
 }
 
+const TRUST = {
+  high: ["High confidence", "good"],
+  medium: ["Medium confidence", "warn"],
+  low: ["Low confidence", "bad"],
+};
+/** How far to trust a result (engine/confidence.js), and what would make the next video better. */
+export function Confidence({ c }) {
+  if (!c) return null;
+  const [title, tone] = TRUST[c.level];
+  return (
+    <section className={`d-card d-trust ${tone}`} aria-label="How sure the app is">
+      <h2>
+        <i aria-hidden="true" />
+        {title}
+      </h2>
+      {c.reasons.length ? (
+        <ul>
+          {c.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      ) : (
+        <p>Clear video, filmed from the right place.</p>
+      )}
+    </section>
+  );
+}
+
 export function Gear({ gear, label = "You need", big }) {
   if (!gear?.length) return null;
   return (

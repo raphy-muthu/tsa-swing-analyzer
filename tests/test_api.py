@@ -222,3 +222,18 @@ def test_real_pro_photos_are_optional(client, tmp_path, monkeypatch):
     assert client.get("/api/pros/7").json()["player"] == "A Pro"
     assert client.get("/api/pros/7/top.jpg").content == b"jpg"
     assert client.get("/api/pros/7/pro.json").status_code == 404
+
+
+def test_demo_swings_step_aside_for_the_golfers_own(client):
+    """A demo swing is shown until the golfer has a swing of their own, then left out of progress."""
+    path = os.path.join(os.environ["SWING_SESSIONS"], "history.json")
+    row = {"overall": 5, "swings": 1, "phases": {}, "urgency": {}, "median": None}
+    demo, own = {**row, "session": "2020-01-02_range", "demo": True}, {**row, "session": "2020-01-01_range"}
+    try:
+        for rows, shown in (([demo], [demo]), ([own, demo], [own])):
+            with open(path, "w") as f:
+                json.dump(rows, f)
+            names = [h["session"] for h in client.get("/api/overview").json()["history"]]
+            assert names == [r["session"] for r in shown]
+    finally:
+        os.remove(path)

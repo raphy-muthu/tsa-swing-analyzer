@@ -9,7 +9,7 @@ from .phases import detect_phases
 DEFAULT_MODEL = "pose_landmarker_heavy.task"
 
 
-def auto_stride(path, target_fps=120):
+def auto_stride(path: str, target_fps: int = 120) -> int:
     """Process ~120 frames/s: stride 2 for 240 fps slo-mo, 1 for 60 fps. Fewer frames than that
     makes phase timing (and so every metric) less precise."""
     cap = cv2.VideoCapture(str(path))
@@ -24,7 +24,7 @@ FAST_PART = (550, 60)  # ms before and after the impact sound: the downswing, wh
 LIGHT_FPS = 100  # only skip frames when this many a second are left to choose from (not 60 fps clips)
 
 
-def fast_part(path, stride, click_ms):
+def fast_part(path: str, stride: int, click_ms: float | None) -> tuple[float, float] | None:
     """The (start, end) ms run_pose must read in full, or None to read everything."""
     cap = cv2.VideoCapture(str(path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 0
@@ -38,15 +38,15 @@ TIMING_ERRORS = ("the video starts after the swing began", "the video stops at i
 
 
 def analyze_clip(
-    path,
-    model=DEFAULT_MODEL,
-    av_offset_ms=0.0,
-    distance_m=3.5,
-    stride=None,
-    cache=None,
-    fast=False,
-    _window=False,
-):
+    path: str,
+    model: str = DEFAULT_MODEL,
+    av_offset_ms: float = 0.0,
+    distance_m: float = 3.5,
+    stride: int | None = None,
+    cache: str | None = None,
+    fast: bool = False,
+    _window: bool = False,
+) -> dict:
     """cache: .npz path ('{stride}' is filled in); pose is saved there and reused next time.
     stride None = automatic (see auto_stride).
     fast: find impact by sound first and run pose only from 2.2 s before to 0.9 s after it
@@ -86,7 +86,8 @@ def analyze_clip(
         px_raw, vis, idx, ts, (W, H), fps, body = video.run_pose(path, model, stride, window, every)
         if cache:
             np.savez(cache, px=px_raw, idx=idx, ts=ts, wh=(W, H), fps=fps, body=body)
-    if np.isnan(px_raw[:, 0, 0]).mean() > 0.3:
+    missing = float(np.isnan(px_raw[:, 0, 0]).mean())
+    if missing > 0.3:
         return {"clip": str(path), "error": "no golfer found in most frames"}
     px = data.fill_nans(px_raw)
     lefty = bool(data.is_left_handed(px, W))
@@ -127,6 +128,7 @@ def analyze_clip(
         "event_frames": {k: int(idx[v]) for k, v in ev.items()},  # frame numbers in the clip
         "event_ms": {k: round(float(ts[v]), 1) for k, v in ev.items()},
         "impact_source": impact_src,
+        "missing": round(missing, 3),  # share of frames with no body found
         "metrics": m,
         "score": sc,
         "plane": plane,
@@ -137,7 +139,7 @@ def analyze_clip(
     }
 
 
-def clap_time_from_pose(px, ts):
+def clap_time_from_pose(px: np.ndarray, ts: np.ndarray) -> float:
     """Clap = hands moving together fast, then meeting. Find the fastest closing of the
     wrist-to-wrist gap, then the first point after it where the gap stops shrinking."""
     from .signals import smooth
@@ -150,7 +152,7 @@ def clap_time_from_pose(px, ts):
     return float(ts[i])
 
 
-def calibrate_clap(path, model=DEFAULT_MODEL, distance_m=3.5):
+def calibrate_clap(path: str, model: str = DEFAULT_MODEL, distance_m: float = 3.5) -> float | None:
     """A/V offset from the clap clip: video time when the hands meet vs audio time of the clap.
     offset > 0 means the audio track runs late. Subtract it from every impact click."""
     px, vis, idx, ts, wh, fps, _ = video.run_pose(path, model, stride=1)
@@ -165,7 +167,9 @@ def calibrate_clap(path, model=DEFAULT_MODEL, distance_m=3.5):
     return round(t_audio - video.sound_delay_ms(distance_m) - t_video, 1)
 
 
-def frame_assets(path, frame_no, p, height=900):
+def frame_assets(
+    path: str, frame_no: int, p: np.ndarray, height: int = 900
+) -> tuple[bytes | None, list | None, str | None, list[int] | None]:
     """For the app: clean cropped frame (JPEG bytes) + the 33 keypoints normalized to that crop + the crop box
     (x, y in 0..1, None where not detected), so the app draws the skeleton itself.
     Also returns the skeleton-drawn base64 image for the standalone HTML report."""
@@ -192,7 +196,7 @@ def frame_assets(path, frame_no, p, height=900):
     return jpg, kp, draw_skeleton(f.copy(), p, 420), [int(x0), int(y0), int(x1), int(y1)]
 
 
-def frame_image(path, frame_no, px_row, height=420):
+def frame_image(path: str, frame_no: int, px_row: np.ndarray, height: int = 420) -> str | None:
     """One video frame with the pose skeleton drawn on it, scaled to `height` (None if unreadable)."""
     from report import draw_skeleton
 

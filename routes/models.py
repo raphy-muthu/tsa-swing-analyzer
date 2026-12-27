@@ -12,13 +12,13 @@ MODELS = ("pose_landmarker_full.task", "pose_landmarker_lite.task", "pose_landma
 
 
 @router.get("/api/models")
-def models():
+def models() -> dict:
     """Available models, best for live use first (full is the speed/accuracy middle ground)."""
     return {"models": [m for m in MODELS if os.path.exists(os.path.join(ROOT, m))]}
 
 
 @router.get("/models/{name}")
-def model_file(name: str):
+def model_file(name: str) -> FileResponse:
     """One pose model file, for the in-browser live check."""
     if name not in MODELS or not os.path.exists(os.path.join(ROOT, name)):
         raise HTTPException(404)

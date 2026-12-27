@@ -12,13 +12,17 @@ with a warning if the evidence is thin. Only when nothing is above 3 does the se
 structured target session: still a full plan, just no drills for a fault that may not be real.
 """
 
+from collections.abc import Sequence
+
 from . import practice as P
 from .scoring import METRICS
 
 BUCKETS = {"small": 35, "medium": 70, "large": 100}
+CLUBS = ("driver", "wood", "iron", "wedge")
+SETUP_FAMILIES = ("address", "arm_hang")  # faults measured at setup, where posture changes with the club
 
 
-def balls_in(bucket):
+def balls_in(bucket: str | int) -> int:
     """A bucket is a name (small/medium/large) or a ball count from 10 to 200."""
     if bucket in BUCKETS:
         return BUCKETS[bucket]
@@ -28,7 +32,16 @@ def balls_in(bucket):
     return n
 
 
-def choose_focus(session_score, swing_scores):
+def club_note(focus: dict | None, club: str | None) -> str | None:
+    """A caution when a setup fault was filmed with a shorter club than the pros used, else None.
+    All 193 tour swings are drivers; with a shorter club everyone bends more and stands closer."""
+    if not focus or club in (None, "driver") or focus["family"] not in SETUP_FAMILIES:
+        return None
+    a = "an" if club == "iron" else "a"
+    return f"The pros here hit driver. With {a} {club} you naturally bend more and stand closer."
+
+
+def choose_focus(session_score: dict, swing_scores: list[dict]) -> tuple[dict | None, str, str | None]:
     """session_score: scoring.score() of the median swing; swing_scores: one per filmed swing.
     Returns (focus dict or None, reason, warning or None).
 
@@ -60,7 +73,7 @@ def choose_focus(session_score, swing_scores):
     return None, "in_range", None
 
 
-def focus_for(session_score, family, metric=None):
+def focus_for(session_score: dict, family: str, metric: str | None = None) -> tuple[dict, str, str | None]:
     """ "Practice this": the focus is the fault the user picked, not the automatic one. Uses the
     named measurement, else the family's worst one in the latest swings."""
     fam = P.FAMILIES[family]
@@ -97,7 +110,7 @@ def focus_for(session_score, family, metric=None):
     return f, "chosen", warning
 
 
-def summarize(plan, progress, check):
+def summarize(plan: dict, progress: list[dict], check: dict | None) -> dict:
     """Results for the summary screen. Logging balls is optional: a block marked done with
     nothing logged counts as played, with no pass/fail."""
     rows, used = [], 0
@@ -144,7 +157,16 @@ def _split(total, parts):
     return out
 
 
-def block(kind, title, balls, goal, steps=(), rung=None, note=None, fork=None):
+def block(
+    kind: str,
+    title: str,
+    balls: int,
+    goal: str,
+    steps: Sequence[dict] = (),
+    rung: int | None = None,
+    note: str | None = None,
+    fork: dict | None = None,
+) -> dict:
     """rung: ladder level 1-4 (shown to the user as a level name, never as "rung").
     fork: for the check swing, what happens to the rest of the session on pass / fail."""
     return {
@@ -201,7 +223,7 @@ TARGET_WINDOW = P.drill(
 _content.apply([WARMUP, GAME, TARGET_WINDOW])
 
 
-def game_block(balls):
+def game_block(balls: int) -> dict:
     """The last block: play imaginary holes, 2 balls each (tee shot, then approach)."""
     holes = max(2, balls // 2)
     g = dict(GAME)
@@ -211,7 +233,7 @@ def game_block(balls):
     )
 
 
-def build(focus, bucket, ladder_rung=None):
+def build(focus: dict | None, bucket: str | int, ladder_rung: int | None = None) -> dict:
     """Turn a bucket into the session's blocks, in order, with a ball count on each.
 
     focus: from choose_focus (or None for a target session). ladder_rung: where this fault's
@@ -278,7 +300,7 @@ def build(focus, bucket, ladder_rung=None):
             "check",
             "Swing check",
             check,
-            f"{focus['label']}: 3 or lower",
+            f"{focus['label']}: {P.pass_target(focus['urgency'])} or lower",
             fork={"pass": "new targets and holes", "fail": "more feel work"},
             steps=[
                 P.drill(
@@ -308,7 +330,7 @@ def build(focus, bucket, ladder_rung=None):
             "focus": focus,
             "start_rung": start,
             "drill_rung": drill_rung,
-            "goal": f"{focus['label']} to 3 on the swing check",
+            "goal": f"{focus['label']} to {P.pass_target(focus['urgency'])} on the swing check",
             "blocks": blocks,
         }
     )
@@ -321,7 +343,7 @@ def _ids(plan):
     return plan
 
 
-def adapt(plan, check_urgency):
+def adapt(plan: dict, check_urgency: int) -> dict:
     """After the check swing. Passed -> the plan continues to new targets and holes. Not yet -> the
     rest of the bucket goes back to the drill and the feel block, so the last balls aren't spent
     grooving the old move."""
@@ -348,12 +370,12 @@ def adapt(plan, check_urgency):
     return {"passed": passed, "urgency": check_urgency, "start_urgency": focus["urgency"]}
 
 
-def next_rung(plan, check):
+def next_rung(plan: dict, check: dict | None) -> int:
     """Where this fault's ladder starts next time: one level up after a pass."""
     start = plan.get("start_rung") or 2
     return min(4, start + 1) if check and check.get("passed") else start
 
 
-def label(key):
+def label(key: str) -> str:
     """Display name of a metric."""
     return METRICS[key][0]

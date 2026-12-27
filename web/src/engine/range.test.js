@@ -4,7 +4,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as P from "./practice.js";
-import { adapt, ballsIn, build, chooseFocus, focusFor, pyRound, split, summarize } from "./range.js";
+import {
+  adapt,
+  ballsIn,
+  build,
+  chooseFocus,
+  clubNote,
+  focusFor,
+  pyRound,
+  split,
+  summarize,
+} from "./range.js";
 import { score } from "./scoring.js";
 
 const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -44,6 +54,8 @@ test("every ladder, with direction variants, matches Python", () => {
 
 test("check swing pass rule matches Python for every pair of scores", () => {
   for (const [checkin, start, expected] of R.passed) assert.equal(P.passed(checkin, start), expected);
+  for (const [family, club, expected] of R.club_notes)
+    assert.equal(clubNote(family && { family }, club), expected, `${family} ${club}`);
 });
 
 test("session plans match Python for every fault, direction, bucket and level", () => {

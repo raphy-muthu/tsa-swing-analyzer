@@ -20,6 +20,8 @@ Left-handers: angles are measured mirrored, so the signs mean the same for every
 Needs only the shaft's direction near the hands, so a clubhead that leaves the frame is fine.
 """
 
+from collections.abc import Sequence
+
 import cv2
 import numpy as np
 
@@ -39,19 +41,19 @@ MOVED = 12  # grey levels: a pixel this different from the background moved
 MIN_SCORE = -1e9
 
 
-def hands_at(px, i):
+def hands_at(px: np.ndarray, i: int) -> np.ndarray:
     """Pixel position of the hands in frame i: the midpoint of the wrists (landmarks 15/16)."""
     return np.nanmean(px[i, [15, 16], :2], axis=0)
 
 
-def torso_len(px, i):
+def torso_len(px: np.ndarray, i: int) -> float:
     """Shoulder-to-hip distance in pixels in frame i: the unit for every distance in this file."""
     sh = np.nanmean(px[i, [11, 12], :2], axis=0)
     hp = np.nanmean(px[i, [23, 24], :2], axis=0)
     return float(np.linalg.norm(sh - hp))
 
 
-def checkpoints(px, ev, rise=RISE):
+def checkpoints(px: np.ndarray, ev: dict[str, int], rise: float = RISE) -> tuple[int | None, int | None]:
     """Pose samples for 'hands at hip height' going back and coming down (None if not reached)."""
     from scipy.signal import medfilt
 
@@ -80,18 +82,18 @@ def _samp(g, Q):
 
 
 def best_ray(
-    img,
-    change,
-    origin,
-    torso,
-    degs,
-    L,
-    t0=0.15,
-    t1=0.9,
-    offs=(-0.06, -0.03, 0, 0.03, 0.06),
-    min_in=0.5,
-    top=0,
-):
+    img: np.ndarray,
+    change: np.ndarray | None,
+    origin: np.ndarray,
+    torso: float,
+    degs: Sequence[float],
+    L: float,
+    t0: float = 0.15,
+    t1: float = 0.9,
+    offs: tuple[float, ...] = (-0.06, -0.03, 0, 0.03, 0.06),
+    min_in: float = 0.5,
+    top: int = 0,
+) -> dict | list[dict] | None:
     """The most shaft-like ray from `origin`: a thin line in `img` (any colour channel) along which
     most pixels also changed (`change`, see _change). degs in image convention (0 = right, 90 = down).
     Returns {deg, u (unit direction), p0 (start), score, L} or None; with top=k, the k best rays at
@@ -155,7 +157,7 @@ def _change(im, ref):
     return np.abs(im - ref).max(axis=2)
 
 
-def shaft_angle(p0, u, ball, side):
+def shaft_angle(p0: np.ndarray, u: np.ndarray, ball: np.ndarray, side: int) -> float:
     """Signed angle (deg) between the shaft line and the hands->ball line: + = steeper (the shaft
     line passes inside the ball), - = flatter (outside it). Mirrored for lefties."""
     ax = -np.asarray(u, float)
@@ -166,7 +168,7 @@ def shaft_angle(p0, u, ball, side):
     return ang * side
 
 
-def agree(fs, at, tol=AGREE):
+def agree(fs: list[dict], at: float, tol: float = AGREE) -> float | None:
     """The shaft turns smoothly, so the readings around a checkpoint should sit on a straight trend
     over time. Fit that trend robustly (best pair of frames, most frames within `tol`), and read it
     at frame `at`. None unless 4+ frames fit (one bad frame - a leg, a shirt edge - can't drag it)."""
@@ -186,13 +188,13 @@ def agree(fs, at, tol=AGREE):
     return round(float(k * at + c), 1)
 
 
-def contradicted(value, seen, limit=CLASH):
+def contradicted(value: float | None, seen: float | None, limit: float = CLASH) -> bool:
     """True when the club found in the checkpoint's own photo (`seen`, degrees) is far from the trend
     through its neighbours (`value`). One of the two is wrong, so neither is worth coaching."""
     return value is not None and seen is not None and abs(seen - value) > limit
 
 
-def trusted(values, plane):
+def trusted(values: dict[str, float], plane: dict | None) -> dict[str, float]:
     """`values` without the club planes their own photo contradicts. plane: from overlay()."""
     seen = {f"club_plane_{k}": ((plane or {}).get(k) or {}).get("angle") for k in ("back", "down")}
     return {k: v for k, v in values.items() if not contradicted(v, seen.get(k))}
@@ -247,7 +249,9 @@ def _grab(path, wanted):
     return out
 
 
-def measure(path, px, idx, ev, lefty):
+def measure(
+    path: str, px: np.ndarray, idx: np.ndarray, ev: dict[str, int], lefty: bool
+) -> tuple[dict[str, float], dict]:
     """({club_plane_back, club_plane_down} in degrees, details). px/idx/ev from pipeline (px not
     mirrored). Metrics are left out when the shaft can't be found."""
     side = -1 if lefty else 1
@@ -352,7 +356,7 @@ def measure(path, px, idx, ev, lefty):
     return trusted(out, overlay(det)), det
 
 
-def overlay(det):
+def overlay(det: dict) -> dict:
     """What the app draws: the address shaft (the plane line, in clip pixels), the ball, and the
     shaft at each checkpoint frame (the reading nearest the checkpoint)."""
     out = {}

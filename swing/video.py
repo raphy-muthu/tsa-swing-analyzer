@@ -8,7 +8,7 @@ import numpy as np
 SPEED_OF_SOUND = 343.0  # m/s
 
 
-def fill_skipped(rows):
+def fill_skipped(rows: list[np.ndarray | None]) -> np.ndarray:
     """rows: one landmark array per frame, None for a frame that wasn't read. Skipped frames get the
     point between the frames read on each side. Frames read with no golfer stay NaN, and so do the
     skipped ones next to them, so the "no golfer found" check still works."""
@@ -23,7 +23,13 @@ def fill_skipped(rows):
     return out
 
 
-def run_pose(path, model_path, stride=2, window_ms=None, every_ms=None):
+def run_pose(
+    path: str,
+    model_path: str,
+    stride: int = 2,
+    window_ms: tuple[float, float] | None = None,
+    every_ms: tuple[float, float] | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, tuple[int, int], float, np.ndarray]:
     """MediaPipe on every `stride`-th frame. 240 fps slo-mo has far more frames than phase
     detection needs; stride 2 (=120 fps) halves the run time.
     window_ms: (start, end) to run pose only inside that time range (frames outside are decoded
@@ -94,7 +100,7 @@ def run_pose(path, model_path, stride=2, window_ms=None, every_ms=None):
     return px, vis, np.array(idx), np.array(ts, float), (W, H), fps, body
 
 
-def read_audio(path, sr=48000):
+def read_audio(path: str, sr: int = 48000) -> np.ndarray | None:
     """Mono audio as float array, or None if the clip has no audio track."""
     import imageio_ffmpeg
 
@@ -119,7 +125,7 @@ def read_audio(path, sr=48000):
     return np.frombuffer(r.stdout, np.int16).astype(np.float32) / 32768.0
 
 
-def onsets(audio, sr=48000, hop_ms=1.0):
+def onsets(audio: np.ndarray, sr: int = 48000, hop_ms: float = 1.0) -> list[tuple[float, float]]:
     """Sharp-sound detector. A club hitting a ball is a click: almost all its energy is high
     frequency and it starts within a millisecond. So: crude high-pass (first difference),
     energy per 1 ms, then the jump in energy from one ms to the next.
@@ -137,7 +143,7 @@ def onsets(audio, sr=48000, hop_ms=1.0):
     return [(i * hop_ms, float(rise[i])) for i in peaks]
 
 
-def first_strong_click(audio, sr=48000):
+def first_strong_click(audio: np.ndarray, sr: int = 48000) -> float | None:
     """Impact time with no pose to go on: the earliest click at least 40% as strong as the loudest.
     (The ball hitting a sim screen is a later, sometimes louder, click.)"""
     clicks = onsets(audio, sr)
@@ -147,7 +153,9 @@ def first_strong_click(audio, sr=48000):
     return min(t for t, s in clicks if s >= 0.4 * top)
 
 
-def impact_time_from_audio(audio, near_ms, sr=48000, window_ms=250):
+def impact_time_from_audio(
+    audio: np.ndarray, near_ms: float, sr: int = 48000, window_ms: float = 250
+) -> float | None:
     """Impact = the EARLIEST strong click near where pose thinks impact is. In a simulator the
     ball hitting the screen makes a second click ~30-60 ms later, so 'loudest' can be wrong.
     Returns the click time (ms, audio clock) or None."""
@@ -159,6 +167,6 @@ def impact_time_from_audio(audio, near_ms, sr=48000, window_ms=250):
     return min(strong)
 
 
-def sound_delay_ms(distance_m):
+def sound_delay_ms(distance_m: float) -> float:
     """How late the impact sound reaches a phone distance_m metres away, in milliseconds."""
     return 1000.0 * distance_m / SPEED_OF_SOUND

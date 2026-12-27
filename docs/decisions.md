@@ -121,7 +121,33 @@ measurement on screen, so a pro's own quirk is never the example.
 club found in the checkpoint's own frame is more than 8 degrees away, the number is left out of the scores. That
 happens on 7 of 269 tour readings.
 
+**Style matching and 3D run in the browser. Club tracking does not.** The browser version now builds the 3D body, shows
+the 3D view and finds the 5 most similar pros, so both versions judge a swing against the same ranges. Finding the
+club shaft (`swing/club.py`) stays in the computer version: it searches many full-size frames with OpenCV. Swing plane
+is an optional measurement, so nothing else depends on it. In the browser's 3D view the club is the typical pro's.
+
+## How sure is a result
+
+**Every result has a label: high, medium or low confidence.** It drops for reasons the app can check: the camera was
+not straight behind the hands, there was no ball sound, the frame rate was low, the golfer was small in the picture,
+the body was hidden in some frames, or two swings did not show the same fault. The camera limits (20 and 30 degrees) come from turning a pro's 3D setup and watching when the
+measurements move. They are rules of thumb, not a measured error rate, and the label says why it dropped.
+
+**The camera check gives advice. It rarely blocks.** Before filming, the app says to step back, move, or hold the
+phone still. It only stops a recording when the head or feet are out of the picture, because then there is
+nothing to measure.
+
+**The pros all hit driver.** With a shorter club a golfer bends more and stands closer, so a setup fault can be false.
+The range session asks for the club and adds a warning when a setup fault was filmed with another club. There are no
+tour ranges for other clubs.
+
 ## The app
+
+**Demo swings go through the real analysis.** A demo is a video that the app reads like any other, not a saved
+result, so a judge sees the real thing. It leaves Progress as soon as the golfer adds a swing of their own.
+
+**A landing page for the first visit.** A new browser opens on a page that says what the app does, what you need and
+what it can't do. After that the address opens the app.
 
 **Phone web app served by the Mac.** No app store, works on any phone. The camera needs https, so
 the server makes a self-signed certificate for the Mac's Wi-Fi address.

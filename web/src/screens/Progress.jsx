@@ -1,9 +1,21 @@
 // Progress tab (home): what to fix first, the three swing positions with their scores, and the
 // way into Swing history. The first-visit tutorial is Tour.jsx; "Replay tour" at the bottom reopens it.
 import { api } from "../api.js";
-import { Badge, Chev, ErrorCard, Screen, SkeletonList, Tags, plural, shortDate, useLoad } from "../kit.jsx";
+import {
+  Badge,
+  Chev,
+  ErrorCard,
+  Screen,
+  SkeletonList,
+  Tags,
+  cap,
+  plural,
+  shortDate,
+  useLoad,
+} from "../kit.jsx";
 import { Icon } from "../icons.jsx";
 import { Mascot } from "../Mascot.jsx";
+import { useDemos } from "../demo.js";
 import * as tour from "../tour.js";
 
 export const PHASE_NAMES = { setup: "Setup", top: "Top", impact: "Impact" };
@@ -13,6 +25,7 @@ export default function Progress() {
   const [data, hist] = ov.data || [];
   const empty = data && !data.history.length && !hist?.sessions?.length;
 
+  const demo = hist?.sessions?.[0]?.demo; // no swing of their own yet
   const title = (date) => (
     <div className="d-titlerow">
       <h1 className="d-title">Progress</h1>
@@ -50,7 +63,7 @@ export default function Progress() {
   const oldest = sessions[sessions.length - 1];
   return (
     <Screen className="narrow g36" scrollRef={null}>
-      {title(L && shortDate(L.name))}
+      {title(L && (demo ? "Demo swing" : shortDate(L.name)))}
       {reading && (
         <a
           className="d-card d-row"
@@ -76,6 +89,11 @@ export default function Progress() {
                 {ff.short}
               </h2>
               <Tags items={ff.causes} />
+              {L.confidence && L.confidence.level !== "high" && (
+                <span className="d-sub">
+                  {cap(L.confidence.level)} confidence. {L.confidence.reasons[0]}
+                </span>
+              )}
             </div>
             <a className="d-btn h52" href="#/range" data-tour="practice">
               Start a range session
@@ -172,12 +190,27 @@ export default function Progress() {
   );
 }
 
-/** Reopens the first-visit tutorial. */
+/** Reopens the first-visit tutorial, and the way back to the landing page. */
 function ReplayTour() {
   return (
-    <button className="d-link" style={{ alignSelf: "center", color: "var(--mute)" }} onClick={tour.start}>
-      Replay tour
-    </button>
+    <div style={{ display: "flex", justifyContent: "center", gap: 24 }}>
+      <button className="d-link" style={{ color: "var(--mute)" }} onClick={tour.start}>
+        Replay tour
+      </button>
+      <a className="d-link" style={{ color: "var(--mute)" }} href="#/about">
+        About the app
+      </a>
+    </div>
+  );
+}
+
+/** "Try a demo swing", when the app has one. */
+export function DemoLink() {
+  if (!useDemos().length) return null;
+  return (
+    <a className="d-link" href="#/demo">
+      Or try a demo swing ›
+    </a>
   );
 }
 
@@ -200,6 +233,7 @@ function Empty() {
       <a className="d-btn h52" style={{ alignSelf: "stretch" }} href="#/range" data-tour="practice">
         Film my first swing
       </a>
+      <DemoLink />
     </section>
   );
 }

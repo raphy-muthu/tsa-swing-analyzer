@@ -179,3 +179,27 @@ def test_every_family_has_four_rungs_with_drills():
     for fam, lad in P.LADDERS.items():
         assert sorted(lad) == [1, 2, 3, 4], fam
         assert all(lad[r] for r in lad), fam
+
+
+def test_check_swing_goal_is_the_real_pass_mark():
+    """The goal on screen and the pass rule must agree for every start and check score."""
+    for start in range(1, 11):
+        for now in range(1, 11):
+            assert P.passed(now, start) == (now <= P.pass_target(start)), (start, now)
+    for urgency, mark in ((7, 4), (5, 4), (4, 3)):
+        f = {"family": "early_extension", "metric": "early_extension", "side": 1, "urgency": urgency}
+        plan = RG.build({**f, "label": "Early extension"}, "medium")
+        check = next(b for b in plan["blocks"] if b["kind"] == "check")
+        assert check["goal"] == f"Early extension: {mark} or lower"
+        assert plan["goal"] == f"Early extension to {mark} on the swing check"
+
+
+def test_club_note_only_when_the_club_changes_setup():
+    """The pros all swing a driver, so a setup fault with a shorter club gets a note. Others don't."""
+    setup, hands = {"family": "address"}, {"family": "arm_hang"}
+    assert "wedge" in RG.club_note(setup, "wedge")
+    assert RG.club_note(hands, "iron")
+    assert RG.club_note(setup, "driver") is None
+    assert RG.club_note(setup, None) is None
+    assert RG.club_note({"family": "early_extension"}, "wedge") is None
+    assert RG.club_note(None, "wedge") is None

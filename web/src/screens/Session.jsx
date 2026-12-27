@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import { drillsHref } from "../ui.jsx";
-import { Back, Badge, ErrorCard, Screen, SkeletonList, shortDate, useLoad } from "../kit.jsx";
+import { Back, Badge, Confidence, ErrorCard, Screen, SkeletonList, shortDate, useLoad } from "../kit.jsx";
 import Photo from "../photo.jsx";
 import { PHASE_NAMES } from "./Progress.jsx";
 
@@ -91,6 +91,7 @@ export default function Session({ name, phase: phase0 }) {
           })}
         </ol>
       </section>
+      <Confidence c={s.confidence} />
     </Screen>
   );
 }

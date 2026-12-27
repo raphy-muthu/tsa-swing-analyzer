@@ -19,7 +19,7 @@ TAKEAWAY_FRAC = 0.15  # takeaway starts when hand speed passes 15% of peak backs
 STILL_WIN = 9  # frames averaged when searching for the stillest setup frame
 
 
-def find_impact(h):
+def find_impact(h: np.ndarray) -> int:
     """Deepest V: a low point with high hands both before it (top) and after it (finish)."""
     before = np.maximum.accumulate(h)  # highest the hands have been up to each frame
     after = np.maximum.accumulate(h[::-1])[::-1]  # highest they will be from each frame on
@@ -28,7 +28,7 @@ def find_impact(h):
     return int(np.argmax(np.minimum(before, after) - h))
 
 
-def find_top(h, impact):
+def find_top(h: np.ndarray, impact: int) -> int:
     """Top of the backswing: the LAST frame before impact where the hands are within TOP_EPS of
     their highest point. The hands hover near the top for a few frames; the swing changes
     direction at the end of that hover, so the last frame is the real transition."""
@@ -36,7 +36,7 @@ def find_top(h, impact):
     return int(np.nonzero(seg >= seg.max() - TOP_EPS)[0][-1])
 
 
-def find_takeaway(speed, top, impact):
+def find_takeaway(speed: np.ndarray, top: int, impact: int) -> int:
     """Takeaway = when the hands start MOVING, not rising: filmed from behind, the hands first
     travel back and barely rise. Walk back from the fastest backswing frame until hand speed
     drops under TAKEAWAY_FRAC of that peak."""
@@ -52,7 +52,7 @@ def find_takeaway(speed, top, impact):
     return i
 
 
-def find_address(speed, takeaway, top):
+def find_address(speed: np.ndarray, takeaway: int, top: int) -> int:
     """Stillest stretch before takeaway: setup posture without waggles."""
     lo = max(0, takeaway - int(1.0 * (top - takeaway)))
     if takeaway <= lo:
@@ -61,7 +61,7 @@ def find_address(speed, takeaway, top):
     return lo + int(np.argmin(k[lo : takeaway + 1]))
 
 
-def detect_phases(px, impact_offset=GOLFDB_IMPACT_OFFSET):
+def detect_phases(px: np.ndarray, impact_offset: int = GOLFDB_IMPACT_OFFSET) -> dict[str, int]:
     """Frame numbers of address, takeaway, top and impact from pose keypoints alone.
 
     px: (frames, 33, 2+) MediaPipe landmarks in pixels. impact_offset: frames added to the hands'

@@ -12,9 +12,10 @@ import LiveCheck from "./screens/LiveCheck.jsx";
 import Drills, { DrillDetail } from "./screens/Drills.jsx";
 import AddSwing from "./screens/AddSwing.jsx";
 import Analysis from "./screens/Analysis.jsx";
+import About from "./screens/About.jsx";
 
-// Hash routes: #/  #/history  #/welcome (opens the tour)  #/range  #/drills[/<family>]  #/drill/<id>  #/do/<id>
-// #/add[/<session>] (add a swing; with a session: its progress)
+// Hash routes: #/  #/about (landing page)  #/history  #/welcome (opens the tour)  #/range  #/drills[/<family>]  #/drill/<id>  #/do/<id>
+// #/add[/<session>] (add a swing; with a session: its progress)  #/demo (reads the first demo swing)
 // #/s/<session>  #/analysis[/<session>[/<clip>]]?metric=<key>&view=compare|video|3d  #/live?metric=<key>
 // (#/see3d/<session>, the old 3D screen, opens Analysis on its 3D view)
 function parse() {
@@ -69,7 +70,7 @@ const TABS = [
 ];
 
 // Must match API_VERSION in server.py. A mismatch means the server was started before an update.
-const API_VERSION = 20;
+const API_VERSION = 21;
 
 function useServerCheck() {
   const [stale, setStale] = useState(false);
@@ -108,11 +109,15 @@ export default function App() {
     query,
   } = useRoute();
   const stale = useServerCheck();
-  // #/welcome (old first-run link) opens the tour; a brand-new browser gets it once on its own.
+  // #/welcome (old first-run link) opens the tour. A brand-new browser that opens the bare address sees the
+  // landing page first, and the tour once it opens the app.
   useEffect(() => {
     if (a === "welcome") tour.start();
-    else tour.startIfNew();
+    else if (!window.location.hash && !tour.firstRunDone()) window.location.replace("#/about");
+    else if (a !== "about") tour.startIfNew();
   }, [a]);
+
+  if (a === "about") return <About />;
 
   // Daylight screens: fixed-height shell, the tab bar in flow (hidden on full-screen steps).
   let screen = null,
@@ -125,8 +130,8 @@ export default function App() {
     const view = a === "see3d" ? "3d" : query.get("view");
     screen = <Analysis key={`${b}/${c}`} session={b} clip={c} metric={query.get("metric")} view={view} />;
     tab = "analysis";
-  } else if (a === "add") {
-    screen = <AddSwing session={b} />;
+  } else if (a === "add" || a === "demo") {
+    screen = <AddSwing session={b} demo={a === "demo"} />;
     tab = "analysis";
   } else if (a === "range") {
     screen = <Range tabBar={<TabBar tab="range" />} />;

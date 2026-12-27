@@ -67,14 +67,16 @@ FAMILIES = {
 FAMILY_OF = {m: f for f, d in FAMILIES.items() for m in d["metrics"]}
 
 
-def slug(name):
+def slug(name: str) -> str:
     """URL-safe id from a drill name: "Post up at impact" -> "post-up-at-impact"."""
     import re
 
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
-def drill(name, setup, move, cue, good, bad, dose, minutes, check):
+def drill(
+    name: str, setup: str, move: str, cue: str, good: str, bad: str, dose: str, minutes: int, check: str
+) -> dict:
     """check: 'live' (phone checks it), 'self' (the prop tells you), 'checkin' (film swings after).
     id: stable key (slug of the name) for detail pages and "seen it" tracking. gear and media are
     filled in below from GEAR and the media folder."""
@@ -652,7 +654,7 @@ VARIANTS = {
 }
 
 
-def ladder(family, metric=None, side=0):
+def ladder(family: str, metric: str | None = None, side: int = 0) -> dict[int, list[dict]]:
     """The 4 rungs for this fault, using the direction's drills where they differ."""
     out = {r: list(d) for r, d in LADDERS[family].items()}
     for r, d in VARIANTS.get((metric, side), {}).items():
@@ -707,7 +709,7 @@ GEAR = {
 }
 
 
-def all_drills():
+def all_drills() -> dict[str, dict]:
     """Every distinct drill, by id."""
     seen = {}
     for fam in LADDERS.values():
@@ -753,17 +755,17 @@ DIRECTION_HINTS = {
 
 
 # ------------------------------------------------------------------ plan + rung logic
-def start_rung(urgency):
+def start_rung(urgency: int) -> int:
     """Where a fault's ladder starts: severe (7+) at Hold, anything else at Slow."""
     return 1 if urgency >= 7 else 2
 
 
-def side_of(m):
+def side_of(m: dict) -> int:
     """Which way a scored metric is off: -1 below the pro band, +1 above it."""
     return -1 if m["value"] < m["p15"] else 1
 
 
-def focus_from_score(score):
+def focus_from_score(score: dict) -> dict | None:
     """The focus metric and its family from a scored session (uses scoring's ranking)."""
     ff = score.get("fix_first")
     if not ff:
@@ -779,7 +781,12 @@ def focus_from_score(score):
     }
 
 
-def passed(checkin_urgency, start_urgency):
-    """Back in the pro range (<= 3), or at most TARGET and better than where you started.
-    (Without the 'better' part, a fault that started at 4 would pass with no change.)"""
-    return checkin_urgency <= 3 or (checkin_urgency <= TARGET and checkin_urgency < start_urgency)
+def pass_target(start_urgency: int) -> int:
+    """Highest check swing score that passes: TARGET for a fault that started above it, else 3 (back in
+    the pro range). A fault that started at 4 has to change to pass."""
+    return TARGET if start_urgency > TARGET else 3
+
+
+def passed(checkin_urgency: int, start_urgency: int) -> bool:
+    """Did the check swing reach its goal? The goal on screen comes from the same pass_target."""
+    return checkin_urgency <= pass_target(start_urgency)

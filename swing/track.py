@@ -13,7 +13,7 @@ import numpy as np
 from .data import fill_nans
 
 
-def pose_file(results_dir, clip, r):
+def pose_file(results_dir: str, clip: str, r: dict) -> str | None:
     """The saved pose a swing's result came from, or None. A swing that was read twice (first around the
     loudest click, then in full) has two; the right one has the address frame at the address time."""
     a, ms = (r.get("events") or {}).get("address"), (r.get("event_ms") or {}).get("address")
@@ -27,7 +27,7 @@ def pose_file(results_dir, clip, r):
     return None
 
 
-def lines(path, r):
+def lines(path: str, r: dict) -> dict | None:
     """{size: [w, h], ms: [...], points: [[x0, y0, x1, y1, ...] per frame], plane: [[x, y], [x, y]] or None}.
     points are the 33 landmarks as a share of the picture, as filmed (left-handers are not mirrored).
     plane: from the hands to the ball along the shaft at address, for swings where the club was seen."""

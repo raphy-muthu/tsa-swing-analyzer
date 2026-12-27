@@ -11,6 +11,7 @@ Coordinates: origin = mid-hip at address, unit = torso length, y down, golfer fa
 import json
 import math
 import os
+from collections.abc import Iterable
 
 import numpy as np
 
@@ -51,42 +52,42 @@ GOOD, BAD, WARN, PROP, BODY, GROUND = "#6ee7a8", "#f87171", "#f5b14a", "#c9a16a"
 
 
 # ------------------------------------------------------------------ geometry helpers
-def mid(p, a, b):
+def mid(p: np.ndarray, a: int, b: int) -> np.ndarray:
     """Midpoint of landmarks a and b."""
     return (p[a] + p[b]) / 2
 
 
-def hip(p):
+def hip(p: np.ndarray) -> np.ndarray:
     """Mid-hip point."""
     return mid(p, L_HIP, R_HIP)
 
 
-def chest(p):
+def chest(p: np.ndarray) -> np.ndarray:
     """Mid-shoulder point."""
     return mid(p, L_SH, R_SH)
 
 
-def toes(p):
+def toes(p: np.ndarray) -> np.ndarray:
     """Midpoint of both toes."""
     return mid(p, L_TOE, R_TOE)
 
 
-def hands(p):
+def hands(p: np.ndarray) -> np.ndarray:
     """Midpoint of both wrists."""
     return mid(p, L_WR, R_WR)
 
 
-def head(p):
+def head(p: np.ndarray) -> np.ndarray:
     """Head centre: between the ears, pulled a little toward the nose."""
     return (p[7] + p[8]) / 2 * 0.6 + p[NOSE] * 0.4
 
 
-def ground(p):
+def ground(p: np.ndarray) -> float:
     """Ground line: just below the lowest heel or toe."""
     return max(p[L_TOE][1], p[R_TOE][1], p[L_HEEL][1], p[R_HEEL][1]) + 0.04
 
 
-def rot(p, idx, center, deg):
+def rot(p: np.ndarray, idx: Iterable[int], center: np.ndarray, deg: float) -> np.ndarray:
     """Rotate points idx about center. + = clockwise on screen (bends forward when facing +x)."""
     q = p.copy()
     t = math.radians(deg)
@@ -96,37 +97,37 @@ def rot(p, idx, center, deg):
     return q
 
 
-def shift(p, idx, d):
+def shift(p: np.ndarray, idx: list[int], d: tuple[float, float]) -> np.ndarray:
     """Copy of pose p with landmarks idx moved by d."""
     q = p.copy()
     q[idx] = q[idx] + np.array(d, float)
     return q
 
 
-def straighten(p, h, k, a, t=1.0):
+def straighten(p: np.ndarray, h: int, k: int, a: int, t: float = 1.0) -> np.ndarray:
     """Move knee k toward the hip-ankle line (t=1: fully straight)."""
     q = p.copy()
     q[k] = p[k] + t * ((p[h] + p[a]) / 2 - p[k])
     return q
 
 
-def stand_up(p, deg):
+def stand_up(p: np.ndarray, deg: float) -> np.ndarray:
     """Upper body rotated up about the hips by deg degrees (less forward bend)."""
     return rot(p, UPPER, hip(p), -deg)
 
 
-def bend_over(p, deg):
+def bend_over(p: np.ndarray, deg: float) -> np.ndarray:
     """Upper body rotated down about the hips by deg degrees (more forward bend)."""
     return rot(p, UPPER, hip(p), deg)
 
 
-def squat(p, amt=0.15):
+def squat(p: np.ndarray, amt: float = 0.15) -> np.ndarray:
     """Sit down: knees forward, hips and everything above drop."""
     q = shift(p, [L_KN, R_KN], (amt, amt * 0.3))
     return shift(q, UPPER + [L_HIP, R_HIP], (-amt * 0.3, amt * 0.8))
 
 
-def hips_in(p, amt=0.25):
+def hips_in(p: np.ndarray, amt: float = 0.25) -> np.ndarray:
     """Early extension: hips and knees move toward the ball, chest stands up."""
     q = shift(p, [L_HIP, R_HIP], (amt, -amt * 0.2))
     q = shift(q, [L_KN, R_KN], (amt * 0.5, 0))
@@ -134,12 +135,12 @@ def hips_in(p, amt=0.25):
     return stand_up(q, 8)
 
 
-def fall(p, deg):
+def fall(p: np.ndarray, deg: float) -> np.ndarray:
     """Whole body tips about the feet (+ = toward the ball, - = falling back)."""
     return rot(p, range(33), toes(p), deg)
 
 
-def arms_reach(p, amt=0.3):
+def arms_reach(p: np.ndarray, amt: float = 0.3) -> np.ndarray:
     """Arms pushed out toward the ball by amt torso lengths (reaching)."""
     return shift(
         shift(p, [L_WR, R_WR] + list(range(17, 23)), (amt, -amt * 0.25)),
@@ -148,7 +149,7 @@ def arms_reach(p, amt=0.3):
     )
 
 
-def elbow_fly(p, amt=0.35):
+def elbow_fly(p: np.ndarray, amt: float = 0.35) -> np.ndarray:
     """Trail elbow lifted up and behind (a flying elbow)."""
     q = shift(p, [R_EL], (-0.06, -amt))
     return shift(q, [R_WR, L_WR] + list(range(17, 23)), (-0.04, -amt * 0.5))
@@ -326,7 +327,7 @@ class Fig:
 A, MB, T, I, MF, F = (POSE[k] for k in ("address", "mid_backswing", "top", "impact", "mid_follow", "finish"))
 
 
-def club_down(f, p, toe_up=False, reach=0):
+def club_down(f: Fig, p: np.ndarray, toe_up: bool = False, reach: float = 0) -> np.ndarray:
     """Club from the hands to the ground in front of the feet."""
     hnd = hands(p)
     g = ground(p)
@@ -336,7 +337,7 @@ def club_down(f, p, toe_up=False, reach=0):
     return head_at
 
 
-def hip_crease(ok):
+def hip_crease(ok: bool) -> Fig:
     """Club on the hip crease: chest over the toes vs. stood up."""
     p = A if ok else stand_up(A, 14)
     f = Fig(p, ok)
@@ -348,7 +349,7 @@ def hip_crease(ok):
     return f
 
 
-def setup_reps(ok):
+def setup_reps(ok: bool) -> Fig:
     """Setup: club sole flat and arms hanging vs. reaching with the toe up."""
     p = A if ok else arms_reach(stand_up(A, 10), 0.4)
     f = Fig(p, ok)
@@ -359,7 +360,7 @@ def setup_reps(ok):
     return f
 
 
-def hang(ok, ball=False):
+def hang(ok: bool, ball: bool = False) -> Fig:
     """Gap between the hands and thighs: one hand's width vs. two or more (reaching)."""
     p = A if ok else arms_reach(A, 0.32)
     f = Fig(p, ok)
@@ -373,7 +374,7 @@ def hang(ok, ball=False):
     return f
 
 
-def tee_lands(ok):
+def tee_lands(ok: bool) -> Fig:
     """Let the club drop and tee the ball where it lands vs. shuffling the feet to reach."""
     p = A if ok else arms_reach(A, 0.3)
     f = Fig(p, ok)
@@ -390,7 +391,7 @@ def tee_lands(ok):
     return f
 
 
-def bag_back(ok, base=None, dashed=False):
+def bag_back(ok: bool, base: np.ndarray | None = None, dashed: bool = False) -> Fig:
     """Trail pocket stays on a bag behind you going back vs. coming off it and standing up."""
     base = T if base is None else base
     p = base if ok else stand_up(shift(base, [L_HIP, R_HIP, L_KN, R_KN] + UPPER, (0.2, 0)), 10)
@@ -405,7 +406,7 @@ def bag_back(ok, base=None, dashed=False):
     return f
 
 
-def ball_under_foot(ok):
+def ball_under_foot(ok: bool) -> Fig:
     """Ball under the outside of the trail foot keeps the knee flexed vs. the leg straightening."""
     p = MB if ok else straighten(MB, R_HIP, R_KN, R_ANK, 1.0)
     f = Fig(p, ok)
@@ -416,7 +417,7 @@ def ball_under_foot(ok):
     return f
 
 
-def headcover(ok, base=None, cover=True):
+def headcover(ok: bool, base: np.ndarray | None = None, cover: bool = True) -> Fig:
     """Headcover under the trail arm stays pinned vs. the elbow flying and the cover dropping."""
     base = T if base is None else base
     p = base if ok else elbow_fly(base)
@@ -438,7 +439,7 @@ def headcover(ok, base=None, cover=True):
     return f
 
 
-def bag_impact(ok, base=None, dashed=False):
+def bag_impact(ok: bool, base: np.ndarray | None = None, dashed: bool = False) -> Fig:
     """Backside stays on a bag behind you through impact vs. the hips moving in (early extension)."""
     base = I if base is None else base
     p = base if ok else hips_in(base, 0.25)
@@ -456,7 +457,7 @@ def bag_impact(ok, base=None, dashed=False):
     return f
 
 
-def club_on_cap(ok):
+def club_on_cap(ok: bool) -> Fig:
     """Club resting on the cap: head stays under it vs. pushing it up through impact."""
     p = I if ok else shift(I, HEAD, (0.1, -0.14))
     f = Fig(p, ok)
@@ -470,7 +471,7 @@ def club_on_cap(ok):
     return f
 
 
-def feet_together(ok):
+def feet_together(ok: bool) -> Fig:
     """Feet-together swings: balanced finish vs. stumbling toward the ball."""
     base = F.copy()
     for a, b in ((L_ANK, R_ANK), (L_HEEL, R_HEEL), (L_TOE, R_TOE)):
@@ -484,7 +485,7 @@ def feet_together(ok):
     return f
 
 
-def watch_tee(ok):
+def watch_tee(ok: bool) -> Fig:
     """Eyes stay on the tee past impact vs. looking up early."""
     p = I if ok else rot(I, HEAD, chest(I), -22)
     f = Fig(p, ok)
@@ -499,7 +500,7 @@ def watch_tee(ok):
     return f
 
 
-def spine_club(ok):
+def spine_club(ok: bool) -> Fig:
     """Club down the spine touching hips, back and head vs. the head coming off it."""
     p = A if ok else shift(shift(A, HEAD, (0.16, 0.1)), [L_SH, R_SH], (0.08, 0.05))
     f = Fig(p, ok)
@@ -519,7 +520,7 @@ def spine_club(ok):
     return f
 
 
-def hinge_first(ok):
+def hinge_first(ok: bool) -> Fig:
     """Hinge from the hips, knees just soft vs. sitting into a squat."""
     p = A if ok else squat(A, 0.18)
     f = Fig(p, ok)
@@ -531,7 +532,7 @@ def hinge_first(ok):
     return f
 
 
-def laces(ok):
+def laces(ok: bool) -> Fig:
     """Kneecaps over the laces vs. locked knees."""
     p = A if ok else straighten(straighten(A, R_HIP, R_KN, R_ANK), L_HIP, L_KN, L_ANK)
     f = Fig(p, ok)
@@ -541,7 +542,7 @@ def laces(ok):
     return f
 
 
-def shoulder_club(ok, base=None):
+def shoulder_club(ok: bool, base: np.ndarray | None = None) -> Fig:
     """Club across the shoulders points at the ball at the top vs. at the feet (dipped)."""
     base = T if base is None else base
     p = base if ok else bend_over(base, 13)
@@ -560,7 +561,7 @@ def shoulder_club(ok, base=None):
     return f
 
 
-def tall_turn(ok, base):
+def tall_turn(ok: bool, base: np.ndarray) -> Fig:
     """Head stays at its address height vs. dipping, at the pose `base`."""
     p = base if ok else bend_over(base, 12)
     f = Fig(p, ok)
@@ -576,7 +577,7 @@ def tall_turn(ok, base):
     return f
 
 
-def knee_put(ok, base):
+def knee_put(ok: bool, base: np.ndarray) -> Fig:
     """Trail knee stays over the ball vs. caving in, at the pose `base`."""
     p = base if ok else shift(base, [R_KN], (0.22, 0.02))
     f = Fig(p, ok)
@@ -590,7 +591,7 @@ def knee_put(ok, base):
     return f
 
 
-def post_up(ok, base):
+def post_up(ok: bool, base: np.ndarray) -> Fig:
     """Lead leg straightens up through impact vs. squatting, at the pose `base`."""
     p = straighten(base, L_HIP, L_KN, L_ANK, 0.8) if ok else squat(base, 0.17)
     f = Fig(p, ok)
@@ -602,7 +603,7 @@ def post_up(ok, base):
     return f
 
 
-def finish_tall(ok):
+def finish_tall(ok: bool) -> Fig:
     """Tall balanced finish facing the target vs. falling back."""
     p = F if ok else fall(F, -13)
     f = Fig(p, ok)
@@ -612,7 +613,7 @@ def finish_tall(ok):
     return f
 
 
-def step_through(ok):
+def step_through(ok: bool) -> Fig:
     """Trail foot steps through after impact vs. the weight staying back."""
     if ok:
         p = shift(F, [R_ANK, R_HEEL, R_TOE], (0.75, 0))
@@ -627,7 +628,7 @@ def step_through(ok):
     return f
 
 
-def new_target(ok):
+def new_target(ok: bool) -> Fig:
     """Three flags at different distances: a new target every ball (no wrong figure)."""
     f = Fig(F, True)
     for x, s in ((1.2, 0.8), (1.9, 0.55), (2.5, 0.4)):
@@ -640,12 +641,14 @@ def new_target(ok):
 MD = POSE["mid_downswing"]
 
 
-def plane_ball(p):
+def plane_ball(p: np.ndarray) -> np.ndarray:
     """Where the ball sits: about one club length past the toes."""
     return np.array([toes(A)[0] + 1.05, ground(p) - 0.05])
 
 
-def plane_club(f, p, off=0.0, aim_col=None, L=1.45):
+def plane_club(
+    f: Fig, p: np.ndarray, off: float = 0.0, aim_col: str | None = None, L: float = 1.45
+) -> tuple[np.ndarray, np.ndarray]:
     """Club with the hands at hip height: the grip end's extension hits the ground at the ball + off
     (off < 0: inside, toward the toes = steep / over the top; off > 0: past the ball = flat / stuck).
     Returns (clubhead, where the extension lands)."""
@@ -660,7 +663,7 @@ def plane_club(f, p, off=0.0, aim_col=None, L=1.45):
     return head_at, aim
 
 
-def ring(f, c, label, at=None):
+def ring(f: Fig, c: np.ndarray, label: str, at: np.ndarray | None = None) -> None:
     """Red ring around a prop that gets hit, with a label under it."""
     f.over.append(
         f'<circle cx="{c[0]:.3f}" cy="{c[1]:.3f}" r=".2" fill="none" stroke="{BAD}" stroke-width=".035"/>'
@@ -669,7 +672,9 @@ def ring(f, c, label, at=None):
     f.label(at if at is not None else c + [0, 0.35], label, BAD)
 
 
-def plane_check(ok, base, wrong_off=-0.6, wrong_label="at your toes", tee=False):
+def plane_check(
+    ok: bool, base: np.ndarray, wrong_off: float = -0.6, wrong_label: str = "at your toes", tee: bool = False
+) -> Fig:
     """Grip end points at the ball with the hands at hip height (on plane) vs. off it
     (wrong_off: how far the grip end's line lands from the ball; wrong_label names the miss)."""
     f = Fig(base, ok)
@@ -681,7 +686,7 @@ def plane_check(ok, base, wrong_off=-0.6, wrong_label="at your toes", tee=False)
     return f
 
 
-def plane_cover(ok, outside):
+def plane_cover(ok: bool, outside: bool) -> Fig:
     """Headcover outside the ball (fixes over the top) or inside it (fixes stuck)."""
     f = Fig(MD, ok)
     b = plane_ball(MD)
@@ -694,7 +699,7 @@ def plane_cover(ok, outside):
     return f
 
 
-def plane_feel(ok, steep_wrong):
+def plane_feel(ok: bool, steep_wrong: bool) -> Fig:
     """70% downswing feel: club drops behind (right) vs over the top / stuck (wrong)."""
     f = Fig(MD, ok)
     b = plane_ball(MD)
@@ -713,7 +718,7 @@ def plane_feel(ok, steep_wrong):
     return f
 
 
-def roll_back(ok):
+def roll_back(ok: bool) -> Fig:
     """Low and wide going back (fixes a steep, picked-up takeaway)."""
     f = Fig(MB, ok)
     b = plane_ball(MB)
@@ -726,7 +731,7 @@ def roll_back(ok):
     return f
 
 
-def cover_behind(ok):
+def cover_behind(ok: bool) -> Fig:
     """Headcover behind and just inside the ball (fixes whipping the club inside)."""
     f = Fig(MB, ok)
     b = plane_ball(MB)
@@ -838,7 +843,7 @@ DRILLS = {
 }
 
 
-def diagram_info(drill_id):
+def diagram_info(drill_id: str) -> dict | None:
     """Captions for a drill's diagrams, or None if it has none."""
     d = DRILLS.get(drill_id)
     if not d:
@@ -851,7 +856,7 @@ def diagram_info(drill_id):
     }
 
 
-def build_all(out_dir):
+def build_all(out_dir: str) -> int:
     """Write every drill's right and wrong SVG into out_dir. Returns the number of drills."""
     os.makedirs(out_dir, exist_ok=True)
     for did, (fn, _rc, wc) in DRILLS.items():

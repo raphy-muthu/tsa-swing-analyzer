@@ -6,3 +6,5 @@ src/engine/__fixtures__
 package-lock.json
 src/rig.js
 src/engine/practice-data.json
+src/engine/pro-styles.json
+src/engine/pro-3d.json

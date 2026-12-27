@@ -271,7 +271,8 @@ def main():
     hist_path = os.path.join(os.path.dirname(sdir), "history.json")
     hist = json.load(open(hist_path)) if os.path.exists(hist_path) else []
     hist = [h for h in hist if h["session"] != name]
-    before = [h for h in hist if natural(h["session"]) < natural(name)]
+    demo = os.path.exists(os.path.join(sdir, "demo"))  # one of the app's demo swings (routes/uploads.py)
+    before = [h for h in hist if natural(h["session"]) < natural(name) and not h.get("demo")]
     prev = before[-1]["urgency"] if before else None
     hist.append(
         {
@@ -283,6 +284,7 @@ def main():
             "urgency": {m["key"]: m["urgency"] for m in sc["metrics"]},
             "median": med,
             "match": match,
+            **({"demo": True} if demo else {}),
         }
     )
     hist.sort(key=lambda h: natural(h["session"]))
@@ -331,7 +333,7 @@ def main():
     open(out, "w").write(
         report.render(
             "Session report",
-            f"{name} · {len(ok)} swings · driver, down-the-line",
+            f"{name} · {len(ok)} swings · down-the-line",
             sc,
             style.shifted(R, match),
             rep["_images"],

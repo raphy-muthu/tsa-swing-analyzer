@@ -93,11 +93,13 @@ export function focusFromScore(score) {
 }
 
 /**
- * Did the check swing pass? Back in the pro range (3 or lower), or at most TARGET and better than
- * where it started. Without the "better" part, a fault that started at 4 would pass with no change.
+ * Highest check swing score that passes: TARGET for a fault that started above it, else 3 (back in
+ * the pro range). A fault that started at 4 has to change to pass.
  */
-export const passed = (checkinUrgency, startUrgency) =>
-  checkinUrgency <= 3 || (checkinUrgency <= TARGET && checkinUrgency < startUrgency);
+export const passTarget = (startUrgency) => (startUrgency > TARGET ? TARGET : 3);
+
+/** Did the check swing reach its goal? The goal on screen comes from the same passTarget. */
+export const passed = (checkinUrgency, startUrgency) => checkinUrgency <= passTarget(startUrgency);
 
 /**
  * Short coaching copy for one measurement in one direction (port of content.coach).

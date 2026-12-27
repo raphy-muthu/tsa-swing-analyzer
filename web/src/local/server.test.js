@@ -196,9 +196,33 @@ test("marking a drill seen stores it once; unknown drills are 404", async () => 
   await assert.rejects(S.drill("not-a-drill"), (e) => e.status === 404);
 });
 
-test("3D answers with a clear message in the browser", async () => {
-  await assert.rejects(S.swing3d("x"), /Mac version/);
-  assert.ok((await S.proPose()).address);
+test("a swing with a 3D body is matched to pros, scored against them, and shown in 3D", async () => {
+  const pro = load("../engine/pro-3d.json");
+  const body3d = { frames: pro.frames, events: pro.events, fps: 60, joints: 33 };
+  S = createLocalServer({
+    store: memoryStore(),
+    analyze: async (f) => ({ ...(await fakeAnalyze(f)), body3d }),
+    clock: () => day,
+  });
+  const name = await film();
+  const s = await S.session(name);
+  const clipName = s.swings[0].clip;
+  const sw = await S.swing(name, clipName);
+  assert.equal(sw.match.pros.length, 5);
+  assert.equal(sw.has_3d, true);
+  assert.deepEqual(s.match, sw.match);
+  assert.notEqual(sw.ranges.hip_bend.p50, RANGES.hip_bend.p50);
+  assert.deepEqual(sw.score, s.score); // one swing: the same score on both screens
+  assert.equal((await S.swing3d(name, clipName)).id, clipName);
+  assert.equal((await S.pro3d()).id, "pro");
+  await assert.rejects(S.pro3d("12"), /Mac version/);
+});
+
+test("a swing with no 3D body says so", async () => {
+  const name = await film();
+  const s = await S.session(name);
+  assert.equal(s.match, null);
+  await assert.rejects(S.swing3d(name, s.swings[0].clip), /in 3D/);
 });
 
 test("a swing's video is kept for the replay, and only the newest six are", async () => {
@@ -225,4 +249,27 @@ test("a swing added on its own counts toward progress and starts no range sessio
   assert.equal((await S.rangeCurrent()).current, null);
   assert.equal((await S.overview()).latest.name, name);
   await assert.rejects(S.addSwings([1, 2, 3, 4].map(() => clip())), (e) => e.status === 400);
+});
+
+test("the club goes with a range session, and an unknown one is refused", async () => {
+  const { name } = await S.rangeCreate([clip()], "small", "wedge");
+  await S.idle();
+  assert.equal((await S.range(name)).club, "wedge");
+  await assert.rejects(() => S.rangeCreate([clip()], "small", "putter"), HttpError);
+});
+
+test("a demo swing shows until the golfer adds their own, then leaves their progress", async () => {
+  const { name: demo } = await S.addSwings([clip("demo.mp4")], true);
+  await S.idle();
+  assert.equal((await S.overview()).latest.name, demo);
+  assert.equal((await S.history()).sessions[0].demo, true);
+  const { name: own } = await S.addSwings([clip()]);
+  await S.idle();
+  const ov = await S.overview();
+  assert.deepEqual(
+    ov.history.map((h) => h.session),
+    [own],
+  );
+  assert.equal((await S.session(own)).previous, null); // not compared with someone else's swing
+  assert.equal((await S.swing(demo, "demo")).clip_base, "demo"); // still there to open
 });

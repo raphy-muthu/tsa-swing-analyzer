@@ -43,7 +43,7 @@ router = APIRouter()
 RANGE_CHECK_JOBS = {}  # session name -> running checkin.py process for its check swing
 
 
-def valid_bucket(bucket):
+def valid_bucket(bucket: str | int) -> str | int:
     """small / medium / large, or any ball count from 10 to 200."""
     try:
         RG.balls_in(bucket)
@@ -52,17 +52,17 @@ def valid_bucket(bucket):
     return bucket if bucket in RG.BUCKETS else int(bucket)
 
 
-def range_state(name):
+def range_state(name: str) -> dict | None:
     """The saved range.json of a session (plan, progress, check), or None."""
     return read_json(os.path.join(sdir(name), "range.json"), None)
 
 
-def save_range(name, st):
+def save_range(name: str, st: dict) -> None:
     """Write a session's range.json."""
     json.dump(st, open(os.path.join(sdir(name), "range.json"), "w"), indent=2)
 
 
-def range_plan(name):
+def range_plan(name: str) -> dict | None:
     """Build the plan once the swings are analyzed (focus from the median + each swing)."""
     st = range_state(name)
     if st is None:
@@ -85,6 +85,7 @@ def range_plan(name):
         pst = load_state()
         rung = pst.get("range_ladders", {}).get(focus["family"]) if focus else None
         plan = RG.build(focus, st["bucket"], rung)
+        warning = " ".join(x for x in (warning, RG.club_note(focus, st.get("club"))) if x) or None
         if focus:
             fm = next((m for m in sess["score"]["metrics"] if m["key"] == focus["metric"]), None)
             plan["focus"]["headline"] = planner.headline(fm) if fm else None
@@ -121,19 +122,24 @@ def range_plan(name):
 
 
 @router.post("/api/range")
-async def range_create(clips: List[UploadFile] = File(...), bucket: str = Form("medium")):
+async def range_create(
+    clips: List[UploadFile] = File(...), bucket: str = Form("medium"), club: str = Form("driver")
+) -> dict:
     """Start a range session from 1-2 filmed swings: save the clips and start analyze.py in
-    fast (range) mode. The app then polls GET /api/range/{name} until the plan is ready."""
+    fast (range) mode. club: what the swings were hit with (range.CLUBS).
+    The app then polls GET /api/range/{name} until the plan is ready."""
     bucket = valid_bucket(bucket)
+    if club not in RG.CLUBS:
+        raise HTTPException(400, "Club must be driver, wood, iron or wedge")
     n = new_session_name()
     await save_clips(n, clips[:2])
-    save_range(n, {"bucket": bucket, "created": now(), "plan": None})
+    save_range(n, {"bucket": bucket, "club": club, "created": now(), "plan": None})
     start_analysis(n)
     return {"name": n}
 
 
 @router.post("/api/range/from-swings")
-def range_from_swings(item: dict):
+def range_from_swings(item: dict) -> dict:
     """item: {swings: [{session, clip}] (1-2), bucket}. Builds a range session from swings that
     were already analyzed: no filming, no waiting. Doesn't add a new entry to Progress, since
     these swings are already counted there."""
@@ -146,7 +152,7 @@ def range_from_swings(item: dict):
 
 
 @router.post("/api/range/practice")
-def range_practice(item: dict):
+def range_practice(item: dict) -> dict:
     """item: {family, metric?, bucket}. "Practice this" from the drill library: a range session
     built around the fault the user picked, measured against their latest session's swings."""
     family, bucket = item.get("family"), item.get("bucket", "medium")
@@ -162,7 +168,7 @@ def range_practice(item: dict):
     return reuse_swings(picks, bucket, {"chosen": {"family": family, "metric": item.get("metric")}})
 
 
-def reuse_swings(picks, bucket, extra=None):
+def reuse_swings(picks: list[dict], bucket: str | int, extra: dict | None = None) -> dict:
     """Make a new range session from swings that were already analyzed: copy their results and
     photos, score the median of them, and leave the plan to be built on first read."""
     import numpy as np
@@ -222,7 +228,7 @@ def reuse_swings(picks, bucket, extra=None):
 
 
 @router.get("/api/range")
-def range_current():
+def range_current() -> dict:
     """The most recent range session (the app resumes it if it isn't finished)."""
     names = sorted(
         [
@@ -239,7 +245,7 @@ def range_current():
 
 
 @router.get("/api/range/{name}")
-def range_get(name: str):
+def range_get(name: str) -> dict:
     """A range session: still analyzing (with progress), or the plan with drill media, progress
     per block, the summary so far and which drills have been seen."""
     st = range_plan(name)
@@ -276,7 +282,7 @@ def range_get(name: str):
 
 
 @router.post("/api/range/{name}/progress")
-def range_progress(name: str, item: dict):
+def range_progress(name: str, item: dict) -> dict:
     """item: {block: i, start?: true, hits?: n, misses?: n, done?: bool, feel?: 1-10}"""
     st = range_plan(name)
     try:
@@ -304,7 +310,7 @@ def range_progress(name: str, item: dict):
 
 
 @router.post("/api/range/{name}/check")
-async def range_check(name: str, clip: UploadFile = File(...)):
+async def range_check(name: str, clip: UploadFile = File(...)) -> dict:
     """Start scoring the check swing: save the clip and run checkin.py on the focus metric."""
     st = range_plan(name)
     focus = (st.get("plan") or {}).get("focus")
@@ -339,7 +345,7 @@ async def range_check(name: str, clip: UploadFile = File(...)):
 
 
 @router.get("/api/range/{name}/check")
-def range_check_status(name: str):
+def range_check_status(name: str) -> dict:
     """The check swing result. The first time it is read, the plan adapts: pass -> new targets
     and holes, not yet -> more drill and feel work (swing/range.py adapt)."""
     d = os.path.join(sdir(name), "check")
@@ -375,7 +381,7 @@ def range_check_status(name: str):
 
 
 @router.post("/api/range/{name}/finish")
-def range_finish(name: str):
+def range_finish(name: str) -> dict:
     """Finish the session: record where this fault's ladder starts next time and return the summary."""
     st = range_plan(name)
     plan = st.get("plan") or {}

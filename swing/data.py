@@ -34,7 +34,7 @@ SWAP = [
 ROOT = os.path.join(os.path.dirname(__file__), "..", "data")
 
 
-def fill_nans(a):
+def fill_nans(a: np.ndarray) -> np.ndarray:
     """Linearly interpolate frames where MediaPipe found no pose."""
     a = a.copy()
     t = np.arange(len(a))
@@ -46,7 +46,7 @@ def fill_nans(a):
     return a
 
 
-def is_left_handed(px, w):
+def is_left_handed(px: np.ndarray, w: int) -> bool:
     """Down-the-line: a right-hander's hands are to the RIGHT of the hips at address
     (the ball is between golfer and target, to the right in frame)."""
     p = px[: max(5, len(px) // 10)]
@@ -55,7 +55,7 @@ def is_left_handed(px, w):
     return hands_x < hips_x
 
 
-def mirror(px, w):
+def mirror(px: np.ndarray, w: int) -> np.ndarray:
     """A left-hander's keypoints flipped into a right-hander's: x mirrored across the frame width
     w, and every left/right landmark pair swapped (SWAP), so the same metrics apply."""
     out = px.copy()
@@ -65,7 +65,7 @@ def mirror(px, w):
     return out
 
 
-def load(cid):
+def load(cid: int) -> dict:
     """One GolfDB swing from data/pose/<id>.npz (tools/reference/extract_pose.py): keypoints with gaps filled,
     mirrored if left-handed, plus GolfDB's labelled event frames."""
     d = np.load(os.path.join(ROOT, "pose", f"{cid}.npz"))
@@ -77,12 +77,12 @@ def load(cid):
     return {"id": cid, "px": px, "vis": d["vis"], "fps": float(d["fps"]), "events": events, "lefty": lefty}
 
 
-def unmirrored(cid):
+def unmirrored(cid: int) -> np.ndarray:
     """One GolfDB swing's keypoints as filmed (left-handers not mirrored), with gaps filled."""
     return fill_nans(np.load(os.path.join(ROOT, "pose", f"{cid}.npz"))["px"])
 
 
-def all_ids():
+def all_ids() -> list[int]:
     """Every GolfDB swing id with extracted pose, minus the EXCLUDE list."""
     ids = sorted(int(os.path.basename(f)[:-4]) for f in glob.glob(os.path.join(ROOT, "pose", "*.npz")))
     return [i for i in ids if i not in EXCLUDE]

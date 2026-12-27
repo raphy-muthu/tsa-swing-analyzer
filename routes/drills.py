@@ -22,13 +22,13 @@ from .common import (
 router = APIRouter()
 
 
-def rungs_json(lad):
+def rungs_json(lad: dict[int, list[dict]]) -> list[dict]:
     """A ladder ({rung: [drills]}) as a list the app can show in order, with media attached."""
     return [{"rung": r, "name": P.RUNGS[r], "drills": [with_media(d) for d in lad[r]]} for r in sorted(lad)]
 
 
 @router.get("/api/drills")
-def drills():
+def drills() -> dict:
     """The whole drill library: every fault family, its ladder (Hold -> Slow -> 70% -> Full) for
     the direction you're off (where the drills differ by direction), the other direction's drills,
     your latest scores, the level to start on, and which drills you've already seen."""
@@ -97,7 +97,7 @@ def drills():
 
 
 @router.get("/api/drills/{drill_id}")
-def drill_detail(drill_id: str):
+def drill_detail(drill_id: str) -> dict:
     """One drill in full, plus the faults and levels it's used for."""
     d = P.all_drills().get(drill_id)
     if d is None:
@@ -131,7 +131,7 @@ def drill_detail(drill_id: str):
 
 
 @router.post("/api/drills/{drill_id}/seen")
-def drill_seen(drill_id: str):
+def drill_seen(drill_id: str) -> dict:
     """Marks a drill as seen: after the first time, the app shows just the cue."""
     if drill_id not in P.all_drills():
         raise HTTPException(404, "Unknown drill")
@@ -144,7 +144,7 @@ def drill_seen(drill_id: str):
 
 
 @router.get("/media/{name}")
-def media_file(name: str):
+def media_file(name: str) -> FileResponse:
     """A drill demo photo or video from media/. Only known file types, no other folders."""
     p = os.path.join(MEDIA, os.path.basename(name))
     if not os.path.isfile(p) or os.path.splitext(p)[1].lower() not in MEDIA_EXT:

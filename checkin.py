@@ -46,7 +46,7 @@ for k, clip in enumerate(a.clips, 1):
             {
                 "clip": os.path.basename(clip),
                 "value": v,
-                "urgency": int(round(scoring.urgency(v, R[a.metric])[0])),
+                "urgency": scoring.round_score(scoring.urgency(v, R[a.metric])[0]),
                 "impact_source": r["impact_source"],
             }
         )
@@ -73,7 +73,7 @@ json.dump(
     {
         "metric": a.metric,
         "value": round(med, 3),
-        "urgency": int(round(u)),
+        "urgency": scoring.round_score(u),
         "clips": per,
         "visual": globals().get("visual"),
     },
