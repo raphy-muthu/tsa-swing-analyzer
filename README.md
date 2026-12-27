@@ -111,6 +111,7 @@ swing/            the analysis engine (no web code)
   club.py           swing plane from the club shaft
   scoring.py        urgency 1-10 against the tour ranges, fix-first ranking
   style.py          finds the tour pros who swing like you
+  confidence.py     high, medium or low confidence, and why
   plan.py           second-person headlines for each fault
   practice.py       fault families, drill ladders, drills
   content.py        drill text as shown in the app
@@ -122,9 +123,10 @@ server.py         web server: serves the app, mounts the API routes
 routes/           API endpoints: sessions, uploads, drills, range, models, common helpers
 web/src/          the phone app (React + Vite)
   App.jsx           routes and tab bar
-  screens/          Progress, Range, Drills, Session, History, Analysis, SwingCam, LiveCheck
+  screens/          Progress, Range, Drills, Session, History, Analysis, SwingCam, LiveCheck, About
   kit.jsx           shared components
   photo.jsx         "you vs. a typical pro" photo overlay
+  engine/, local/   the same analysis and API in JavaScript, for running with no computer
   rig.js            3D stage and stick figure for the Analysis tab's 3D view (three.js)
   livemetrics.js    the metrics, ported to JavaScript for the live camera check
 data/             tour ranges and the median pro pose (reference data)

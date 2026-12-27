@@ -7,9 +7,10 @@
 //   ranges    session name -> range session state (range.json)
 //   images    "<session>/<file>" -> phase photo (JPEG Blob)
 //   videos    "<session>/<clip>" -> {blob, lines, at}: the swing's video and body lines, for the replay (newest ones only)
+//   bodies    "<session>/<clip>" -> the swing's 3D body (engine/world.js build3d)
 //   kv        "history" -> [history rows], "practice" -> {seen_drills, range_ladders}
 
-export const TABLES = ["sessions", "results", "ranges", "images", "videos", "kv"];
+export const TABLES = ["sessions", "results", "ranges", "images", "videos", "bodies", "kv"];
 
 /**
  * @typedef {object} Store
@@ -35,7 +36,7 @@ export function memoryStore() {
 /** A store in the browser's IndexedDB (kept between visits). */
 export function idbStore(name = "swing-analyzer") {
   const opened = new Promise((resolve, reject) => {
-    const req = indexedDB.open(name, 2); // 2 added "videos"
+    const req = indexedDB.open(name, 3); // 2 added "videos", 3 added "bodies"
     req.onupgradeneeded = () =>
       TABLES.filter((n) => !req.result.objectStoreNames.contains(n)).forEach((n) =>
         req.result.createObjectStore(n),

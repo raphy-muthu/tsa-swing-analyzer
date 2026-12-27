@@ -7,6 +7,8 @@
 practice.py applies these on import, so every drill (and every copy in a plan) carries them.
 """
 
+from collections.abc import Iterable
+
 STEPS = {
     "club-on-the-hip-crease": [
         "Hold a club across the front of your hips.",
@@ -328,7 +330,7 @@ COSTS = {
 }
 
 
-def apply(drills):
+def apply(drills: Iterable[dict]) -> None:
     """Attach steps and the short cue to every drill dict (in place)."""
     for d in drills:
         if d["id"] in STEPS:
@@ -565,7 +567,7 @@ SHORT_STEPS = {
 }
 
 
-def coach(key, side):
+def coach(key: str, side: int) -> dict:
     """Short copy for one measurement in one direction (side 0 = in the pro range: no fault, cost or goal)."""
     return {
         "short": SHORT.get((key, side)),

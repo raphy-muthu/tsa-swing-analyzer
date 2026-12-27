@@ -23,18 +23,18 @@ def _angle(a, b, c):
     return float(np.degrees(np.arccos(np.clip(u @ v / (np.linalg.norm(u) * np.linalg.norm(v)), -1, 1))))
 
 
-def spine_tilt(p):
+def spine_tilt(p: np.ndarray) -> float:
     """Forward bend: angle of hip-mid -> shoulder-mid from vertical. 0 = standing straight."""
     d = _mid(p, L_SH, R_SH) - _mid(p, L_HIP, R_HIP)
     return float(np.degrees(np.arctan2(d[0], -d[1])))
 
 
-def knee_flex(p):
+def knee_flex(p: np.ndarray) -> float:
     """Trail knee: 0 = straight leg."""
     return 180 - _angle(p[R_HIP, :2], p[R_KNEE, :2], p[R_ANK, :2])
 
 
-def compute(px, ev):
+def compute(px: np.ndarray, ev: dict[str, int]) -> dict[str, float]:
     """ev: dict with address, top, impact frame numbers."""
     A, T, I = (px[ev[k]] for k in ("address", "top", "impact"))
     sh = lambda p: _mid(p, L_SH, R_SH)

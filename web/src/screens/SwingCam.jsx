@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api as engine } from "../api.js";
+import { checkCamera, steady, TIPS } from "../engine/camcheck.js";
 import { Icon } from "../icons.jsx";
 
 // Swing check camera: the whole frame (contain), dark on purpose. The phone watches for you to be in
-// frame (feet and head), then records on its own: it starts recording as soon as you're framed, marks
+// frame (feet and head) and says how to move the phone (engine/camcheck.js), then records on its own: it starts recording as soon as you're framed, marks
 // the swing when the hands move fast and rise above the shoulders, and stops ~1.5 s after you settle
 // into the finish. Fallbacks: "Record myself" (start/stop) and "Choose a video".
 //
@@ -13,14 +14,13 @@ import { Icon } from "../icons.jsx";
 
 const COPY = {
   starting: { status: "Starting the camera…", hint: "Phone on your bag, down the target line" },
-  framing: { status: "Step back to fit your feet", hint: "Phone on your bag, down the target line" },
-  nobody: { status: "Stand where the camera can see you", hint: "Phone on your bag, down the target line" },
+  framing: { status: TIPS.feet, hint: "Phone on your bag, down the target line" },
+  nobody: { status: TIPS.nobody, hint: "Phone on your bag, down the target line" },
   ready: { status: "Good spot. Swing when ready.", hint: "It starts recording when you swing" },
   recording: { status: "Recording", hint: "Hold your finish" },
   manual: { status: "Recording", hint: "Tap Stop after your finish" },
   saved: { status: "Got it. Measuring…", hint: "" },
 };
-const SEEN = 0.5; // landmark visibility to count as in frame
 const FAST = 0.05; // wrist speed, torso lengths per frame: a swing
 const SETTLE_MS = 1500; // still this long after the swing = done
 const MAX_WAIT_MS = 25000; // restart the waiting recording so clips stay short
@@ -47,6 +47,7 @@ export default function SwingCam({
     file = useRef(null);
   const [st, setSt] = useState("starting");
   const [err, setErr] = useState(null);
+  const [tip, setTip] = useState(null); // how to move the phone: a key of TIPS, or null
   const rec = useRef(null);
   const api = useRef({});
   const more = useRef(again);
@@ -69,6 +70,8 @@ export default function SwingCam({
       top: false,
       stillSince: 0,
       recAt: 0,
+      tip: null,
+      hold: steady(),
     };
     navigator.wakeLock
       ?.request("screen")
@@ -128,20 +131,17 @@ export default function SwingCam({
 
     const step = (p, now) => {
       if (s.phase === "saved" || s.phase === "manual") return;
-      const vis = (i) =>
-        p &&
-        p[i] &&
-        (p[i].visibility ?? 1) > SEEN &&
-        p[i].x > 0.02 &&
-        p[i].x < 0.98 &&
-        p[i].y > 0.02 &&
-        p[i].y < 0.98;
       if (s.phase === "framing" || s.phase === "nobody" || s.phase === "ready") {
-        const person = p && vis(11) && vis(12);
-        const framed = person && vis(0) && (vis(27) || vis(28));
-        if (!framed) {
+        const v = video.current;
+        const cam = checkCamera(p, v.videoWidth, v.videoHeight);
+        const show = s.hold(cam.tip, now);
+        if (show !== s.tip) {
+          s.tip = show;
+          setTip(show);
+        }
+        if (!cam.usable) {
           s.framedSince = 0;
-          const ph = person ? "framing" : "nobody";
+          const ph = cam.tip === "nobody" ? "nobody" : "framing";
           if (s.phase !== ph) {
             s.phase = ph;
             setSt(ph);
@@ -252,13 +252,15 @@ export default function SwingCam({
     };
   }, []);
 
-  const c = COPY[state] || COPY.framing;
-  const pill =
-    state === "ready"
-      ? { background: "oklch(0.8 0.14 155)", color: "#000" }
-      : state === "recording" || state === "manual"
-        ? { background: "oklch(0.54 0.2 28)", color: "#fff" }
-        : { background: "rgba(0,0,0,.7)", color: "#fff" };
+  const advice = tip && ["framing", "nobody", "ready"].includes(state) ? TIPS[tip] : null;
+  const c = { ...(COPY[state] || COPY.framing), ...(advice && { status: advice }) };
+  const good = state === "ready" && !advice;
+  if (state === "ready" && advice) c.hint = "Or swing anyway. It still records.";
+  const pill = good
+    ? { background: "oklch(0.8 0.14 155)", color: "#000" }
+    : state === "recording" || state === "manual"
+      ? { background: "oklch(0.54 0.2 28)", color: "#fff" }
+      : { background: "rgba(0,0,0,.7)", color: "#fff" };
   const showGuide = ["framing", "nobody", "ready", "starting"].includes(state);
   const msg = err || error;
   return (
@@ -267,7 +269,7 @@ export default function SwingCam({
       {(state === "recording" || state === "manual") && (
         <div className="edge" style={{ boxShadow: "inset 0 0 0 6px oklch(0.65 0.2 28)" }} />
       )}
-      {showGuide && <div className={`guide ${state === "ready" ? "ok" : ""}`} aria-hidden="true" />}
+      {showGuide && <div className={`guide ${good ? "ok" : ""}`} aria-hidden="true" />}
       <div className="bar" style={{ top: "calc(var(--top) - 6px)", justifyContent: "space-between" }}>
         <span className="chip">
           {label}
@@ -293,7 +295,7 @@ export default function SwingCam({
                 style={{ width: 12, height: 12, borderRadius: 999, background: "#fff" }}
               />
             )}
-            {state === "ready" && (
+            {good && (
               <Icon
                 name="checkBold"
                 width="18"

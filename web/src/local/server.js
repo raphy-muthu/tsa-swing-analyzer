@@ -6,16 +6,28 @@
 // `analyze` function (local/video.js in the browser, a stand-in in tests), so this file has no
 // browser-only code and node --test can run it.
 //
-// Not in the browser yet: the 3D view (swing/world.py), the swing-plane metrics (swing/club.py)
-// and style matching (swing/style.py). Their routes answer with a clear message instead.
+// Only in the Mac version: finding the club shaft (swing/club.py, club3d.py), so no swing-plane scores and no
+// club in 3D, and the 3D swings of single pros. docs/decisions.md says why.
+import { ofSession, ofSwing } from "../engine/confidence.js";
 import { SWAP } from "../engine/data.js";
 import * as P from "../engine/practice.js";
-import { adapt, ballsIn, BUCKETS, build, chooseFocus, focusFor, summarize } from "../engine/range.js";
+import {
+  adapt,
+  ballsIn,
+  BUCKETS,
+  build,
+  chooseFocus,
+  clubNote,
+  CLUBS,
+  focusFor,
+  summarize,
+} from "../engine/range.js";
+import { match, shifted } from "../engine/style.js";
 import { METRICS, roundScore, score, urgencyRaw } from "../engine/scoring.js";
 
 /** Must match API_VERSION in routes/common.py and web/src/App.jsx. */
-export const API_VERSION = 20;
-const NO_3D = "3D needs the Mac version of Swing Analyzer for now.";
+export const API_VERSION = 21;
+const NO_3D = "This swing was read before the browser had 3D. Add it again to see it in 3D.";
 const MAX_CLIPS = 3; // as in routes/uploads.py
 const KEEP_VIDEOS = 6; // slow-motion clips are big, so the browser only keeps the newest ones
 
@@ -77,16 +89,29 @@ function medianMetrics(docs) {
   );
 }
 
+/** The pro data that is only needed for some screens, loaded when it is first asked for. */
+const PRO_DATA = {
+  styles: async () => (await import("../engine/pro-styles.json", { with: { type: "json" } })).default,
+  body: async () => (await import("../engine/pro-3d.json", { with: { type: "json" } })).default,
+};
+
 /**
  * @param {object} opts
  * @param {import("./store.js").Store} opts.store
  * @param {(file: Blob & {name?: string}, o: {fast: boolean}) => Promise<object>} [opts.analyze]
  *   reads one video: the fields of analyzePose() plus images {phase: Blob}, keypoints, crops,
- *   and lines (the body in every frame, for the replay)
+ *   lines (the body in every frame, for the replay) and body3d (engine/world.js)
+ * @param {{styles: () => Promise<object>, body: () => Promise<object>}} [opts.pros] pro-styles and pro-3d.json
  * @param {object} [opts.ranges] the pro ranges (data/ranges.json)
  * @param {() => Date} [opts.clock] the time now (tests pass a fixed clock)
  */
-export function createLocalServer({ store, analyze = null, ranges = P.RANGES, clock = () => new Date() }) {
+export function createLocalServer({
+  store,
+  analyze = null,
+  ranges = P.RANGES,
+  pros = PRO_DATA,
+  clock = () => new Date(),
+}) {
   const jobs = new Map(); // session -> {running, failed, error, done, total, promise}
   const checkJobs = new Map(); // session -> {running, failed, error, promise}
   const now = () => localMinute(clock());
@@ -94,12 +119,30 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
   const kv = async (key, fallback) => (await store.get("kv", key)) ?? fallback;
   const loadState = () => kv("practice", {});
   const saveState = (st) => store.put("kv", "practice", st);
-  const history = () => kv("history", []);
+  const allHistory = () => kv("history", []);
+  /** The golfer's sessions. Demo swings count only until they add one of their own (common.load_history). */
+  async function history() {
+    const hist = await allHistory();
+    const own = hist.filter((h) => !h.demo);
+    return own.length ? own : hist;
+  }
+
+  /** Tour ranges, moved toward the pros who swing like this golfer (common.ranges_for). */
+  const rangesFor = (doc) => shifted(ranges, doc?.match);
+
+  /** The pros who swing like this 3D body. The match is extra: never lose the analysis over it. */
+  async function matchPros(body3d) {
+    try {
+      return body3d ? match(body3d, await pros.styles()) : null;
+    } catch {
+      return null;
+    }
+  }
 
   /** Re-score a saved session or swing with the current rules, and add the short coach copy. */
   function rescore(doc) {
     if (!doc || !doc.score) return doc;
-    const sc = score(Object.fromEntries(doc.score.metrics.map((m) => [m.key, m.value])), ranges);
+    const sc = score(Object.fromEntries(doc.score.metrics.map((m) => [m.key, m.value])), rangesFor(doc));
     for (const m of sc.metrics) {
       const side = m.urgency > 3 ? P.sideOf(m) : 0;
       Object.assign(m, { side, ...P.coach(m.key, side) });
@@ -107,6 +150,19 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
     doc.score = sc;
     doc.headline = sc.fix_first ? P.headline(sc.fix_first) : null;
     return doc;
+  }
+
+  /** The 3D body of a session's most typical swing, if it was saved. */
+  const sessionBody = (name, doc) =>
+    doc.representative ? store.get("bodies", `${name}/${doc.representative}`) : undefined;
+
+  /** The high / medium / low label for a session, from its saved swings (common.session_confidence). */
+  async function sessionConfidence(name, doc) {
+    const swings = {};
+    for (const w of (doc.swings || []).filter((x) => !x.error))
+      swings[w.clip] = await store.get("results", `${name}/${w.clip}`);
+    const found = Object.values(swings).filter(Boolean);
+    return found.length ? ofSession(swings[doc.representative] || found[0], found) : null;
   }
 
   async function latestSession() {
@@ -172,7 +228,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
   }
 
   // ------------------------------------------------------------ analysis of filmed swings (analyze.py)
-  async function analyzeSession(name, files, job) {
+  async function analyzeSession(name, files, job, demo = false) {
     const results = [];
     const taken = new Set();
     for (const [i, file] of files.entries()) {
@@ -185,12 +241,16 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       const r = { ...raw, clip: file.name || base, swing_no: k, clip_base: base };
       delete r.images;
       delete r.lines;
+      delete r.body3d;
       if (!r.error) {
+        r.match = await matchPros(raw.body3d);
+        r.score = score(r.metrics, rangesFor(r));
         r.images = await saveImages(name, base, raw.images);
         r.joints = Object.fromEntries(
           Object.entries(P.JOINT).map(([m, j]) => [m, r.lefty ? swapSide(j) : j]),
         );
         await store.put("results", `${name}/${base}`, r);
+        if (raw.body3d) await store.put("bodies", `${name}/${base}`, { ...raw.body3d, id: base });
         await saveVideo(name, base, file, raw.lines);
       }
       results.push(r);
@@ -201,9 +261,9 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       throw new Error("no swings analyzed: " + [...new Set(results.map((r) => r.error))].sort().join("; "));
     const med = medianMetrics(ok);
     const rep = representative(ok, med, ranges);
-    const sc = score(med, ranges);
-    const hist = (await history()).filter((h) => h.session !== name);
-    const before = hist.filter((h) => naturalCompare(h.session, name) < 0);
+    const sc = score(med, rangesFor(rep)); // the most typical swing decides who you swing like
+    const hist = (await allHistory()).filter((h) => h.session !== name);
+    const before = hist.filter((h) => naturalCompare(h.session, name) < 0 && !h.demo);
     hist.push({
       session: name,
       analyzed: now(),
@@ -212,7 +272,8 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       phases: sc.phases,
       urgency: Object.fromEntries(sc.metrics.map((m) => [m.key, m.urgency])),
       median: med,
-      match: null,
+      match: rep.match,
+      ...(demo && { demo }),
     });
     hist.sort((a, b) => naturalCompare(a.session, b.session));
     await store.put("kv", "history", hist);
@@ -224,7 +285,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       notes: [
         `Session median of ${ok.length} swings. Pictures from swing ${rep.swing_no}, the most typical one.`,
       ],
-      match: null,
+      match: rep.match,
       representative: rep.clip_base,
       images: rep.images,
       keypoints: rep.keypoints,
@@ -320,7 +381,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
         why: fam.why,
         family_label: fam.label,
         tpi: fam.tpi,
-        warning,
+        warning: [warning, clubNote(focus, st.club)].filter(Boolean).join(" ") || null,
         cost: P.cost(focus.metric, focus.side),
         pro_line: P.proLine(focus.metric),
         short: focus.label,
@@ -369,8 +430,8 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       swings.push({ swing_no: i + 1, clip, overall: r.score.overall });
       copies.push(r);
     }
-    const sc = score(medianMetrics(docs.map(([, r]) => r)), ranges);
-    const rep = copies[0];
+    const rep = copies[0]; // the first picked swing says who you swing like
+    const sc = score(medianMetrics(docs.map(([, r]) => r)), rangesFor(rep));
     await store.put("sessions", name, {
       name,
       analyzed: now(),
@@ -383,7 +444,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       crops: rep.crops,
       plane: rep.plane,
       reused: true,
-      match: null,
+      match: rep.match ?? null,
     });
     await store.put("ranges", name, { bucket, created: now(), plan: null, reused: picks, ...extra });
     return { name };
@@ -466,7 +527,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
       const hist = await history();
       for (const h of hist) {
         if (!h.median) continue;
-        const sc = score(h.median, ranges);
+        const sc = score(h.median, rangesFor(h));
         Object.assign(h, {
           overall: sc.overall,
           phases: sc.phases,
@@ -474,7 +535,10 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
         });
       }
       const latest = hist.length ? rescore(await store.get("sessions", hist[hist.length - 1].session)) : null;
-      if (latest) latest.has_3d = false;
+      if (latest) {
+        latest.has_3d = !!(await sessionBody(latest.name, latest));
+        latest.confidence = await sessionConfidence(latest.name, latest);
+      }
       const running = [...jobs.entries()].filter(([, j]) => j.running).map(([n]) => n);
       const rangeNames = new Set(await store.keys("ranges"));
       return {
@@ -508,7 +572,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
           });
         } else if (hist[n]) {
           const s = (await store.get("sessions", n)) || {};
-          const sc = hist[n].median ? score(hist[n].median, ranges) : null;
+          const sc = hist[n].median ? score(hist[n].median, rangesFor(hist[n])) : null;
           const count = s.swing_count || hist[n].swings;
           out.push({
             session: n,
@@ -516,6 +580,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
             date: n.slice(0, 10),
             overall: sc ? sc.overall : hist[n].overall,
             swings: count,
+            demo: !!hist[n].demo,
           });
         }
       }
@@ -526,14 +591,20 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
     async session(name) {
       const s = rescore(await store.get("sessions", name));
       if (!s) throw new HttpError(404, "Session not analyzed yet");
-      return { ...s, ranges, has_3d: false };
+      return {
+        ...s,
+        ranges: rangesFor(s),
+        has_3d: !!(await sessionBody(name, s)),
+        confidence: await sessionConfidence(name, s),
+      };
     },
 
     async swing(name, clip) {
       const r = rescore(await store.get("results", `${name}/${clip}`));
       if (!r) throw new HttpError(404, "Swing not found");
       const has_video = !!(await store.get("videos", `${name}/${clip}`));
-      return { ...r, ranges, has_video, has_3d: false };
+      const has_3d = !!(await store.get("bodies", `${name}/${clip}`));
+      return { ...r, ranges: rangesFor(r), has_video, has_3d, confidence: ofSwing(r) };
     },
 
     videoBlob: async (name, clip) => {
@@ -579,11 +650,14 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
     proPhotos: async () => {
       throw new HttpError(404, "Photos of real pros are only in the Mac version");
     },
-    pro3d: async () => {
-      throw new HttpError(404, NO_3D);
+    pro3d: async (id) => {
+      if (id) throw new HttpError(404, "The 3D swings of single pros are only in the Mac version");
+      return pros.body();
     },
-    swing3d: async () => {
-      throw new HttpError(404, NO_3D);
+    swing3d: async (name, clip) => {
+      const doc = await store.get("bodies", `${name}/${clip}`);
+      if (!doc) throw new HttpError(404, NO_3D);
+      return doc;
     },
 
     // ---------------------------------------------------------- range sessions
@@ -594,23 +668,24 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
     },
 
     /** POST /api/range: start a range session from 1-2 filmed swings (analysis runs in the background). */
-    async rangeCreate(files, bucket = "medium") {
+    async rangeCreate(files, bucket = "medium", club = "driver") {
       bucket = validBucket(bucket);
+      if (!CLUBS.includes(club)) throw new HttpError(400, "Club must be driver, wood, iron or wedge");
       const clips = [...files].slice(0, 2);
       if (!clips.length) throw new HttpError(400, "Film 1 or 2 swings");
       const name = await newSessionName();
-      await store.put("ranges", name, { bucket, created: now(), plan: null });
+      await store.put("ranges", name, { bucket, club, created: now(), plan: null });
       startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job));
       return { name };
     },
 
-    /** Analyze 1-3 swings without a range session. */
-    async addSwings(files) {
+    /** Analyze 1-3 swings without a range session. demo: one of the app's demo swings, not the golfer's. */
+    async addSwings(files, demo = false) {
       const clips = [...files];
       if (!clips.length) throw new HttpError(400, "Choose a video first");
       if (clips.length > MAX_CLIPS) throw new HttpError(400, `Add up to ${MAX_CLIPS} videos at a time`);
       const name = await newSessionName();
-      startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job));
+      startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job, demo));
       return { name };
     },
 
@@ -695,6 +770,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
         if (r.error) throw new Error(r.error);
         if (!(focus.metric in r.metrics)) throw new Error("couldn't see the club clearly");
         const value = r.metrics[focus.metric];
+        const mine = rangesFor(await store.get("sessions", name)); // judged like the session that set the focus
         const visual = {
           images: await saveImages(name, "check", r.images),
           keypoints: r.keypoints || {},
@@ -704,7 +780,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
         fresh.check_result = {
           metric: focus.metric,
           value: Math.round(value * 1000) / 1000,
-          urgency: roundScore(urgencyRaw(value, ranges[focus.metric])[0]),
+          urgency: roundScore(urgencyRaw(value, mine[focus.metric])[0]),
           clips: [{ clip: file.name || "check", value, impact_source: r.impact_source }],
           visual,
         };
@@ -731,7 +807,7 @@ export function createLocalServer({ store, analyze = null, ranges = P.RANGES, cl
         finished: true,
         check: st.check,
         plan: st.plan,
-        ranges: ranges[metric],
+        ranges: rangesFor(await store.get("sessions", name))[metric],
         label: METRICS[metric][0],
       };
     },

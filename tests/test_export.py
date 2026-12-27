@@ -2,7 +2,7 @@
 
 import os
 
-from tools.export_practice_data import OUT, as_text, build_data
+from tools.export_practice_data import COPIES, OUT, as_copy, as_text, build_data
 
 
 def test_practice_data_json_is_up_to_date():
@@ -12,6 +12,13 @@ def test_practice_data_json_is_up_to_date():
     """
     with open(OUT) as f:
         assert f.read() == as_text(build_data())
+
+
+def test_pro_data_copies_are_up_to_date():
+    """The browser's pro styles and 3D pro match data/."""
+    for path, rel in COPIES.items():
+        with open(path) as f:
+            assert f.read() == as_copy(rel), rel
 
 
 def test_every_ladder_drill_is_in_the_export():

@@ -5,7 +5,7 @@ import os
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from swing import club3d, track
+from swing import club3d, confidence, track
 
 from .common import (
     API_VERSION,
@@ -14,6 +14,7 @@ from .common import (
     ROOT,
     SESSIONS,
     find_3d,
+    load_history,
     load_ranges,
     natural,
     ranges_for,
@@ -21,6 +22,7 @@ from .common import (
     rescore,
     score_history,
     sdir,
+    session_confidence,
 )
 
 router = APIRouter()
@@ -28,11 +30,11 @@ PRO_POSE = read_json(os.path.join(ROOT, "data", "pro_pose.json"), {})
 
 
 @router.get("/api/overview")
-def overview():
+def overview() -> dict:
     """The Progress tab: every past session re-scored with today's rules, the latest session in full, the
     metric list, the API version the app checks, and the analyses still running: range sessions, and
     swings added on their own (adding)."""
-    hist = read_json(os.path.join(SESSIONS, "history.json"), [])
+    hist = load_history()
     is_range = lambda n: os.path.exists(os.path.join(sdir(n), "range.json"))
     running = [n for n, j in JOBS.items() if j.poll() is None]
     metrics = [{"key": k, "label": v[0], "phase": v[1], "unit": v[2]} for k, v in METRICS.items()]
@@ -46,6 +48,7 @@ def overview():
         latest = rescore(read_json(os.path.join(sdir(hist[-1]["session"]), "session.json")))
         if latest:
             latest["has_3d"] = bool(find_3d(latest["name"], latest))
+            latest["confidence"] = session_confidence(latest["name"], latest)
     return {
         "api_version": API_VERSION,
         "history": hist,
@@ -57,11 +60,11 @@ def overview():
 
 
 @router.get("/api/history")
-def history():
+def history() -> dict:
     """Every session for Swing history, newest first: swing analyses (from history.json) and range
     sessions (with their swing check, if any). Range sessions built from reused swings aren't
     in history.json, so they only show up here as range sessions."""
-    hist = {h["session"]: h for h in read_json(os.path.join(SESSIONS, "history.json"), [])}
+    hist = {h["session"]: h for h in load_history()}
     out = []
     for n in os.listdir(SESSIONS):
         d = os.path.join(SESSIONS, n)
@@ -99,6 +102,7 @@ def history():
                     "date": n[:10],
                     "overall": sc["overall"] if sc else hist[n].get("overall"),
                     "swings": s.get("swing_count") or hist[n].get("swings"),
+                    "demo": bool(hist[n].get("demo")),
                 }
             )
     out.sort(key=lambda x: natural(x["session"]), reverse=True)
@@ -106,49 +110,51 @@ def history():
 
 
 @router.get("/api/ranges")
-def ranges():
+def ranges() -> dict:
     """The tour ranges every score is measured against."""
     return load_ranges()
 
 
 @router.get("/api/sessions/{name}")
-def session(name: str):
+def session(name: str) -> dict:
     """One analyzed session, re-scored, with its ranges."""
     s = rescore(read_json(os.path.join(sdir(name), "session.json")))
     if s is None:
         raise HTTPException(404, "Session not analyzed yet")
     s["ranges"] = ranges_for(s)
     s["has_3d"] = bool(find_3d(name, s))
+    s["confidence"] = session_confidence(name, s)
     return s
 
 
 @router.get("/api/sessions/{name}/swings/{clip}")
-def swing(name: str, clip: str):
+def swing(name: str, clip: str) -> dict:
     """One swing of a session, re-scored, with its ranges."""
     r = rescore(read_json(os.path.join(sdir(name), "results", os.path.basename(clip) + ".json")))
     if r is None:
         raise HTTPException(404)
     r["ranges"] = ranges_for(r)
+    r["confidence"] = confidence.of_swing(r)
     r["has_video"] = bool(swing_video(name, clip, r))
     r["has_3d"] = bool(swing_3d_path(name, clip))
     return r
 
 
-def swing_video(name, clip, r=None):
+def swing_video(name: str, clip: str, r: dict | None = None) -> str | None:
     """Path of the video a swing was filmed on, or None (reused swings and deleted clips have none)."""
     r = r or read_json(os.path.join(sdir(name), "results", os.path.basename(clip) + ".json")) or {}
     p = os.path.join(sdir(name), "clips", os.path.basename(r.get("clip") or ""))
     return p if os.path.isfile(p) else None
 
 
-def swing_3d_path(name, clip):
+def swing_3d_path(name: str, clip: str) -> str | None:
     """Path of one swing's 3D stick figure (analyze.py, swing/world.py), or None."""
     p = os.path.join(sdir(name), "results", os.path.basename(clip) + "_3d.json")
     return p if os.path.isfile(p) else None
 
 
 @router.get("/api/sessions/{name}/swings/{clip}/video")
-def video(name: str, clip: str):
+def video(name: str, clip: str) -> FileResponse:
     """The swing's own video, for the replay on the Analysis tab. Answers range requests, so the
     phone can jump around in it. An iPhone .mov holds the same tracks as an .mp4, and some browsers
     only play it when it is called one."""
@@ -160,7 +166,7 @@ def video(name: str, clip: str):
 
 
 @router.get("/api/sessions/{name}/swings/{clip}/lines")
-def swing_lines(name: str, clip: str):
+def swing_lines(name: str, clip: str) -> dict:
     """The body in every frame of one swing, drawn over its video (swing/track.py)."""
     d, clip = os.path.join(sdir(name), "results"), os.path.basename(clip)
     r = read_json(os.path.join(d, clip + ".json")) or {}
@@ -172,7 +178,7 @@ def swing_lines(name: str, clip: str):
 
 
 @router.get("/api/sessions/{name}/swings/{clip}/3d")
-def swing_3d_one(name: str, clip: str):
+def swing_3d_one(name: str, clip: str) -> dict:
     """The 3D stick figure of one swing."""
     p = swing_3d_path(name, clip)
     if not p:
@@ -181,7 +187,7 @@ def swing_3d_one(name: str, clip: str):
 
 
 @router.get("/api/pro-3d/{pid}")
-def pro_3d_one(pid: str):
+def pro_3d_one(pid: str) -> dict:
     """One pro's swing on the shared clock (tools/reference/build_pro3d.py), for showing your closest match."""
     p = os.path.join(ROOT, "data", "pros3d", f"{os.path.basename(pid)}.json")
     if not os.path.exists(p):
@@ -190,7 +196,7 @@ def pro_3d_one(pid: str):
 
 
 @router.get("/api/pro-3d")
-def pro_3d():
+def pro_3d() -> FileResponse:
     """Typical pro swing in 3D: median of GolfDB pros (tools/reference/build_pro3d.py)."""
     p = os.path.join(ROOT, "data", "pro_3d.json")
     if not os.path.exists(p):
@@ -199,7 +205,7 @@ def pro_3d():
 
 
 @router.get("/api/sessions/{name}/images/{file}")
-def image(name: str, file: str):
+def image(name: str, file: str) -> FileResponse:
     """A phase photo (address, top, impact...) with the skeleton drawn."""
     p = os.path.join(sdir(name), "images", os.path.basename(file))
     if not os.path.exists(p):
@@ -208,7 +214,7 @@ def image(name: str, file: str):
 
 
 @router.get("/api/pros/{pid}")
-def pro_photos(pid: str):
+def pro_photos(pid: str) -> dict:
     """One real pro's photos and keypoints, in the shape of one of your swings, for Compare. They are only
     on a computer that built them (tools/reference/build_pro_photos.py)."""
     d = read_json(os.path.join(ROOT, "data", "pros", os.path.basename(pid), "pro.json"))
@@ -218,7 +224,7 @@ def pro_photos(pid: str):
 
 
 @router.get("/api/pros/{pid}/{file}")
-def pro_photo(pid: str, file: str):
+def pro_photo(pid: str, file: str) -> FileResponse:
     """One photo of a real pro."""
     p = os.path.join(ROOT, "data", "pros", os.path.basename(pid), os.path.basename(file))
     if not (p.endswith(".jpg") and os.path.isfile(p)):
@@ -227,6 +233,6 @@ def pro_photo(pid: str, file: str):
 
 
 @router.get("/api/pro-pose")
-def pro_pose():
+def pro_pose() -> dict:
     """Typical pro skeleton (median of the GolfDB reference swings) at each swing event."""
     return {k: v for k, v in PRO_POSE.items() if isinstance(v, list)}

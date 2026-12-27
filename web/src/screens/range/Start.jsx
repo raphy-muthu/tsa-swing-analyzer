@@ -1,7 +1,8 @@
 // Range start: choose how to begin (film now, live camera, or earlier swings) and the bucket size.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api.js";
-import { ErrorCard, Screen, shortDate } from "../../kit.jsx";
+import { CLUBS } from "../../engine/range.js";
+import { ErrorCard, Screen, cap, shortDate } from "../../kit.jsx";
 import { Icon } from "../../icons.jsx";
 import SwingCam from "../SwingCam.jsx";
 
@@ -9,6 +10,7 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
   const [src, setSrc] = useState(earlierFirst ? "earlier" : "film");
   const [bucket, setBucket] = useState(70);
   const [custom, setCustom] = useState(50);
+  const [club, setClub] = useState("driver"); // what the swings are hit with: the pros all hit driver
   const [earlier, setEarlier] = useState(null);
   const [pct, setPct] = useState(null);
   const [error, setError] = useState(null);
@@ -31,6 +33,7 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
     const f = new FormData();
     files.slice(0, 2).forEach((c) => f.append("clips", c));
     f.append("bucket", String(balls));
+    f.append("club", club);
     setPct(0);
     try {
       const r = await api.upload(f, setPct, "/api/range");
@@ -213,6 +216,24 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
             {tick(src === "earlier")}
           </button>
         </section>
+        {src !== "earlier" && (
+          <section className="d-section">
+            <h3 className="d-eyebrow">CLUB</h3>
+            <div className="d-chips" role="radiogroup" aria-label="Club you swing">
+              {CLUBS.map((c) => (
+                <button
+                  key={c}
+                  role="radio"
+                  aria-checked={club === c}
+                  className="d-chip choice"
+                  onClick={() => setClub(c)}
+                >
+                  {cap(c)}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         <section className="d-section">
           <h3 className="d-eyebrow">BUCKET</h3>
           <div

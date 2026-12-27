@@ -27,7 +27,8 @@ export function analyzePose({
   distanceM = 3.5,
   avOffsetMs = 0,
 }) {
-  if (missingShare(px) > 0.3) return { error: "no golfer found in most frames" };
+  const missing = missingShare(px);
+  if (missing > 0.3) return { error: "no golfer found in most frames" };
   const filled = fillNans(px);
   const lefty = isLeftHanded(filled);
   const pxm = lefty ? mirror(filled, W) : filled;
@@ -49,6 +50,7 @@ export function analyzePose({
     lefty,
     events,
     impact_source: impactSource,
+    missing: Math.round(missing * 1000) / 1000, // share of frames with no body found
     event_ms: Object.fromEntries(Object.entries(events).map(([k, i]) => [k, Math.round(ts[i] * 10) / 10])),
     metrics,
     score: score(metrics, ranges),

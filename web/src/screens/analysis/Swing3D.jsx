@@ -101,7 +101,7 @@ export default function Swing3D({ swing, from, metric, target, onMoment }) {
                 key={id || "pro"}
                 role="radio"
                 aria-checked={proId === id}
-                className="d-chip pick"
+                className="d-chip choice"
                 onClick={() => setProId(id)}
               >
                 {l}

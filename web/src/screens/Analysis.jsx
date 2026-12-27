@@ -3,12 +3,13 @@
 import { useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { drillsHref } from "../ui.jsx";
-import { Badge, ErrorCard, Screen, SkeletonList, shortDate, useLoad } from "../kit.jsx";
+import { Badge, Confidence, ErrorCard, Screen, SkeletonList, shortDate, useLoad } from "../kit.jsx";
 import { Icon } from "../icons.jsx";
 import { Mascot } from "../Mascot.jsx";
 import { MOMENTS, gapText, momentOf, showRange, showValue } from "./analysis/moments.js";
 import Swing3D from "./analysis/Swing3D.jsx";
 import SwingVideo from "./analysis/SwingVideo.jsx";
+import { DemoLink } from "./Progress.jsx";
 import { SideBySide } from "../photo.jsx";
 
 const LIST_TITLE = { setup: "AT SETUP", top: "AT THE TOP", impact: "AT IMPACT" };
@@ -77,6 +78,7 @@ function NoSwings() {
         <a className="d-btn h52" style={{ alignSelf: "stretch" }} href="#/add">
           Add my first swing
         </a>
+        <DemoLink />
       </section>
     </Screen>
   );
@@ -165,6 +167,7 @@ function Swing({ swing, from, swings, metric0, view0 }) {
         </div>
       )}
       <Explain m={shown} />
+      <Confidence c={swing.confidence} />
       <div role="group" aria-label="Swing position" className="d-tiles3">
         {MOMENTS.map((m) => (
           <button

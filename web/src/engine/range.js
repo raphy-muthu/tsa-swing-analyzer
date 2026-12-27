@@ -10,6 +10,21 @@ import * as P from "./practice.js";
 import { METRICS } from "./scoring.js";
 
 export const BUCKETS = P.BUCKETS;
+export const CLUBS = ["driver", "wood", "iron", "wedge"];
+const SETUP_FAMILIES = ["address", "arm_hang"]; // faults measured at setup, where posture changes with the club
+
+/**
+ * A caution when a setup fault was filmed with a shorter club than the pros used, else null.
+ * All 193 tour swings are drivers; with a shorter club everyone bends more and stands closer.
+ * @param {object|null} focus
+ * @param {string|null} [club] one of CLUBS
+ * @returns {string|null}
+ */
+export function clubNote(focus, club) {
+  if (!focus || !club || club === "driver" || !SETUP_FAMILIES.includes(focus.family)) return null;
+  const a = club === "iron" ? "an" : "a";
+  return `The pros here hit driver. With ${a} ${club} you naturally bend more and stand closer.`;
+}
 
 /**
  * Number of balls in a bucket: a name (small/medium/large) or a count from 10 to 200.
@@ -246,10 +261,19 @@ export function build(focus, bucket, ladderRung = null) {
       drillRung,
     ),
     block("feel", lad[3][0].name, feel, "7 of every 10 with the feel", lad[3], 3),
-    block("check", "Swing check", 1, `${focus.label}: 3 or lower`, [filmIt], null, null, {
-      pass: "new targets and holes",
-      fail: "more feel work",
-    }),
+    block(
+      "check",
+      "Swing check",
+      1,
+      `${focus.label}: ${P.passTarget(focus.urgency)} or lower`,
+      [filmIt],
+      null,
+      null,
+      {
+        pass: "new targets and holes",
+        fail: "more feel work",
+      },
+    ),
     block("random", "New target every ball", random, "Keep the feel on 6 of every 10", [P.MIXED()], 4),
     gameBlock(game),
   );
@@ -259,7 +283,7 @@ export function build(focus, bucket, ladderRung = null) {
     focus,
     start_rung: start,
     drill_rung: drillRung,
-    goal: `${focus.label} to 3 on the swing check`,
+    goal: `${focus.label} to ${P.passTarget(focus.urgency)} on the swing check`,
     blocks,
   });
 }

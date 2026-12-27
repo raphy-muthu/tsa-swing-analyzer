@@ -90,3 +90,14 @@ def test_club_metrics_are_optional():
     m = {k: r["p50"] for k, r in ranges.items() if k in scoring.METRICS and k not in scoring.OPTIONAL}
     keys = {i["key"] for i in scoring.score(m, ranges)["metrics"]}
     assert not keys & scoring.OPTIONAL
+
+
+def test_halves_round_up_like_the_phone():
+    """4.5 is a 5 in Python too. Python's round() gives 4, so the phone and the report could disagree."""
+    assert [scoring.round_score(u) for u in (2.5, 4.49, 4.5, 10.0)] == [3, 4, 5, 10]
+    ranges = scoring.load_ranges()
+    values = {k: r["p50"] for k, r in ranges.items()}
+    ranges["hip_bend"] = {**R, "p50": 14.0}
+    values["hip_bend"] = 18.5  # three quarters of the way from the median to the edge: 1 + 2 * 0.75
+    item = next(m for m in scoring.score(values, ranges)["metrics"] if m["key"] == "hip_bend")
+    assert (item["urgency_raw"], item["urgency"]) == (2.5, 3)

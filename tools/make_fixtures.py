@@ -229,7 +229,87 @@ dump(
             for k in d["metrics"] + [None]
             for side in (-1, 0, 1)
         },
+        "club_notes": [
+            [fam, c, RG.club_note({"family": fam} if fam else None, c)]
+            for fam in [None, *P.FAMILIES]
+            for c in (None, *RG.CLUBS)
+        ],
         "passed": [[c, s, P.passed(c, s)] for c in range(1, 11) for s in range(1, 11)],
+    },
+)
+
+# ---- the confidence label (swing/confidence.py): the median pro's setup filmed from every angle
+from swing import confidence as CF  # noqa: E402
+
+with open(os.path.join(ROOT, "data", "pro_3d.json")) as f:
+    pro = np.array(json.load(f)["frames"][0]).reshape(33, 3)
+swings_c = []
+for deg in range(-90, 91, 10):
+    t = np.radians(deg)
+    kp = np.stack([0.5 + (pro[:, 0] * np.cos(t) + pro[:, 2] * np.sin(t)) / 3, 0.5 + pro[:, 1] / 3], axis=1)
+    i = deg // 10 + 9
+    swings_c.append(
+        {
+            "score": {"fix_first": {"key": "hip_bend"} if i % 3 else None},
+            "keypoints": {"setup": kp.round(4).tolist()},
+            "crops": {
+                "setup": [10, 20, 10 + (150 if i % 7 == 6 else 900), 20 + (150 if i % 7 == 6 else 900)]
+            },
+            "impact_source": "audio" if i % 4 else "pose",
+            "fps": [30, 60, 240][i % 3],
+            "stride": [1, 1, 2][i % 3],
+            "missing": [0.0, 0.15][i % 5 == 4],
+        }
+    )
+dump(
+    "confidence.json",
+    {
+        "note": "swing/confidence.py labels for the JS port (confidence.js).",
+        "swings": [[s, CF.of_swing(s)] for s in swings_c],
+        "sessions": [
+            [i, j, CF.of_session(swings_c[i], [swings_c[i], swings_c[j]])]
+            for i in range(len(swings_c))
+            for j in (0, 9, 10)
+        ],
+    },
+)
+
+# ---- 3D body and style matching (swing/world.py, swing/style.py): the median pro, filmed by a tilted
+# phone with jitter and a few missed frames, so cleaning, turning and matching all have work to do
+from swing import style as ST  # noqa: E402
+from swing import world as WD  # noqa: E402
+
+with open(os.path.join(ROOT, "data", "pro_3d.json")) as f:
+    pro_frames = np.array(json.load(f)["frames"]).reshape(-1, 33, 3)[::3]
+tilt = np.radians(12)
+tilt = np.array([[np.cos(tilt), -np.sin(tilt), 0], [np.sin(tilt), np.cos(tilt), 0], [0, 0, 1]])
+rng3 = np.random.default_rng(5)
+body = np.round(pro_frames @ tilt.T * 1.1 + rng3.normal(scale=0.01, size=pro_frames.shape), 4)
+body[[7, 8, 30]] = np.nan
+ev3 = {"address": 0, "top": 20, "impact": 40, "finish": 60}
+
+
+def mirror3(b):
+    """The same swing by a left-hander: flipped across the target line, left and right points swapped."""
+    b = b * [-1, 1, 1]
+    for i, j in data.SWAP:
+        b[:, [i, j]] = b[:, [j, i]]
+    return b
+
+
+cases3 = {}
+for left in (False, True):
+    a3 = WD.canonical(WD.clean(mirror3(body) if left else body, 60), left, 0)
+    doc = {"frames": a3.reshape(len(a3), -1).tolist(), "events": ev3}
+    cases3["lefty" if left else "righty"] = {"frames": doc["frames"][::20], "match": ST.match(doc)}
+dump(
+    "world_style.json",
+    {
+        "note": "swing/world.py and swing/style.py outputs for the JS ports (world.js, style.js).",
+        "body": [nan_to_none(f) for f in body],
+        "events": ev3,
+        **cases3,
+        "shifted": ST.shifted(RANGES, cases3["righty"]["match"]),
     },
 )
 

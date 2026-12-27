@@ -32,7 +32,14 @@ HEAD_UP = 0.03  # metres: the middle of a clubhead resting on the ground
 NEAR = 30  # degrees: how far your shaft may be from where the pro's would be
 
 
-def rays(img, background, hands, torso, arms, head):
+def rays(
+    img: np.ndarray,
+    background: np.ndarray,
+    hands: np.ndarray,
+    torso: float,
+    arms: list[float],
+    head: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
     """How much a shaft shows in each direction from the hands: (score, visible length in torsos), one per
     DEGS. A shaft is a thin line, one shade all along, on pixels that differ from the still background.
     arms: directions of the forearms; head: pixel position. Both are thin or moving too, so they lose points."""
@@ -73,7 +80,9 @@ def rays(img, background, hands, torso, arms, head):
     return score, length
 
 
-def look_for_shaft(path, px, frames, samples, first_look):
+def look_for_shaft(
+    path: str, px: np.ndarray, frames: np.ndarray, samples: list[int], first_look: dict[str, int]
+) -> tuple[np.ndarray, np.ndarray]:
     """rays() for the pose samples `samples` of a clip. frames: clip frame of each pose sample. Samples
     listed in first_look (club still at the ball) are compared with the top of the swing, where it is not."""
     torso = club.torso_len(px, samples[0])
@@ -97,19 +106,19 @@ def look_for_shaft(path, px, frames, samples, first_look):
     return np.array([o[0] for o in out]), np.array([o[1] for o in out])
 
 
-def direction(turn, slope):
+def direction(turn: np.ndarray, slope: np.ndarray) -> np.ndarray:
     """(n x 3) unit vectors hands -> clubhead in the 3D body's axes (x to the ball, y down, z to the target)."""
     t, s = np.radians(turn), np.radians(slope)
     return np.stack([np.cos(t) * np.cos(s), np.cos(t) * np.sin(s), -np.sin(t)], -1)
 
 
-def seen_from_behind(turn, slope):
+def seen_from_behind(turn: np.ndarray, slope: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(direction in the image in degrees, share of the club's length that shows) from the down-the-line camera."""
     up = np.cos(np.radians(turn)) < 0
     return np.where(up, slope + 180, slope) % 360, np.abs(np.cos(np.radians(turn)))
 
 
-def hand_progress(body, events):
+def hand_progress(body: np.ndarray, events: dict[str, int]) -> np.ndarray:
     """0..3 for every frame: how far the hands are along their path in each part of the swing (address, top,
     impact, finish), whatever the tempo. The same clock as progAt() in web/src/rig.js."""
     h = (body[:, 15] + body[:, 16]) / 2
@@ -126,13 +135,13 @@ def hand_progress(body, events):
     return out
 
 
-def pro_club():
+def pro_club() -> dict | None:
     """The typical pro's club (data/pro_club.json): {"progress", "turn", "slope", "length"}, or None."""
     p = os.path.join(ROOT, "pro_club.json")
     return json.load(open(p)) if os.path.exists(p) else None
 
 
-def as_points(body, turn, slope, length):
+def as_points(body: np.ndarray, turn: np.ndarray, slope: np.ndarray, length: float) -> list[list[float]]:
     """[[grip xyz, head xyz], ...] in the viewer's axes (y up, z away from the target), as rig.js reads it."""
     grip = (body[:, 19] + body[:, 20]) / 2
     head = grip + length * direction(turn, slope)
@@ -140,12 +149,12 @@ def as_points(body, turn, slope, length):
     return np.round(np.concatenate([grip * flip, head * flip], 1), 4).tolist()
 
 
-def torso_3d(p):
+def torso_3d(p: np.ndarray) -> float:
     """Shoulders to hips of one 3D pose."""
     return float(np.linalg.norm((p[11] + p[12]) / 2 - (p[23] + p[24]) / 2))
 
 
-def club_length(p, slope, expected):
+def club_length(p: np.ndarray, slope: float, expected: float) -> float:
     """Hands to clubhead in metres: long enough for the head to rest on the ground at address (3D pose `p`).
     Kept near the `expected` length, so a bad pose can't make a silly club."""
     ground = float(np.max(p[[29, 30, 31, 32], 1]))
@@ -154,7 +163,7 @@ def club_length(p, slope, expected):
     return float(np.clip(reach, 0.85 * expected, 1.25 * expected))
 
 
-def expected(body, events):
+def expected(body: np.ndarray, events: dict[str, int]) -> tuple[np.ndarray, np.ndarray, float] | None:
     """Where the typical pro's club would be in this golfer's hands: (turn, slope, length), or None."""
     pro = pro_club()
     if not pro:
@@ -165,7 +174,7 @@ def expected(body, events):
     return turn, slope, pro["length"] * torso_3d(body[events["address"]])
 
 
-def add_expected(doc):
+def add_expected(doc: dict) -> dict:
     """Give a saved 3D swing with no club the typical pro's, in its own hands (made before clubs were drawn)."""
     if doc.get("club") or not doc.get("frames"):
         return doc
@@ -179,7 +188,9 @@ def add_expected(doc):
     return doc
 
 
-def for_golfer(path, r, px, body, frames, events):
+def for_golfer(
+    path: str, r: dict, px: np.ndarray, body: np.ndarray, frames: np.ndarray, events: dict[str, int]
+) -> dict:
     """The golfer's own club for a 3D doc: {"club": points}, or {}.
 
     r: analyze_clip()'s result; px: its pixel pose, not mirrored; body, frames, events: the 3D doc's frames
@@ -222,7 +233,7 @@ def for_golfer(path, r, px, body, frames, events):
     return {"club": as_points(body, turn, slope, club_length(body[a], slope[a], length))}
 
 
-def agreeing(ks, off, tol=10):
+def agreeing(ks: list[int], off: list[float], tol: float = 10) -> list[int]:
     """Indexes of sightings that fit with at least one neighbour: a leg or a mat line seen once is dropped."""
     n = len(ks)
     near = lambda i, j: 0 <= j < n and abs(off[i] - off[j]) <= tol

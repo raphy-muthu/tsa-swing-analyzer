@@ -28,7 +28,7 @@ SAMPLES = {
 }
 
 
-def resample(a, ev):
+def resample(a: np.ndarray, ev: dict[str, int]) -> np.ndarray:
     """frames x 33 x 3 -> (3*SEG+1) x 33 x 3 on one swing clock (address 0, top SEG, impact 2SEG, finish 3SEG)."""
     out = []
     for i in range(3):
@@ -40,18 +40,18 @@ def resample(a, ev):
     return np.concatenate(out)
 
 
-def torso(p):
+def torso(p: np.ndarray) -> float:
     """Shoulder-mid to hip-mid distance of one 3D pose."""
     return float(np.linalg.norm((p[11] + p[12]) / 2 - (p[23] + p[24]) / 2))
 
 
-def normalize(a, ev):
+def normalize(a: np.ndarray, ev: dict[str, int]) -> np.ndarray:
     """canonical world pose (swing/world.py) -> resampled, in torso lengths."""
     s = resample(a, ev)
     return s / torso(s[0])
 
 
-def features(s):
+def features(s: np.ndarray) -> np.ndarray:
     """Swing shape from a normalized swing: hands (relative to the hips) at 4 moments + arm and leg length."""
     hand = (s[:, 15] + s[:, 16]) / 2
     f = []
@@ -64,13 +64,13 @@ def features(s):
     return np.array(f)
 
 
-def load_pros():
+def load_pros() -> dict | None:
     """The pros' swing-shape features (data/pro_styles.json), or None if not built yet."""
     p = os.path.join(ROOT, "pro_styles.json")
     return json.load(open(p)) if os.path.exists(p) else None
 
 
-def match(doc, pros=None, k=K):
+def match(doc: dict | None, pros: dict | None = None, k: int = K) -> dict | None:
     """doc: a swing3d doc (swing/world.py).
 
     Returns {"pros": [{id, player, similarity}], "shift": {metric: delta}}, or None.
@@ -113,7 +113,7 @@ def match(doc, pros=None, k=K):
     }
 
 
-def shifted(ranges, m):
+def shifted(ranges: dict[str, dict], m: dict | None) -> dict[str, dict]:
     """Tour ranges re-centred on the matched pros (every percentile moves by the same amount)."""
     if not m or not m.get("shift"):
         return ranges

@@ -228,8 +228,8 @@ export const api = {
   modelUrl: (file) => modelUrl(file, mode !== "browser"),
 
   /**
-   * Send videos: path "/api/range" (form: clips, bucket) starts a range session,
-   * "/api/swings" (form: clips) analyzes swings on their own, and
+   * Send videos: path "/api/range" (form: clips, bucket, club) starts a range session,
+   * "/api/swings" (form: clips, demo) analyzes swings on their own, and
    * "/api/range/<name>/check" (form: clip) scores its check swing. In the browser nothing is
    * uploaded: the videos are read right here, so progress jumps straight to 100%.
    */
@@ -237,8 +237,13 @@ export const api = {
     if ((await ready) === "browser") {
       const S = local();
       onProgress(1);
-      if (path === "/api/range") return S.rangeCreate(form.getAll("clips"), form.get("bucket") || "medium");
-      if (path === "/api/swings") return S.addSwings(form.getAll("clips"));
+      if (path === "/api/range")
+        return S.rangeCreate(
+          form.getAll("clips"),
+          form.get("bucket") || "medium",
+          form.get("club") || "driver",
+        );
+      if (path === "/api/swings") return S.addSwings(form.getAll("clips"), form.has("demo"));
       const m = path.match(/^\/api\/range\/([^/]+)\/check$/);
       if (m) return S.rangeCheck(decodeURIComponent(m[1]), form.get("clip"));
       throw new HttpError(404, "The browser engine can't do this yet.");

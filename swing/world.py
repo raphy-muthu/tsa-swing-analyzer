@@ -17,7 +17,7 @@ from . import club3d
 from .data import SWAP
 
 
-def world_pose(path, model, f0, f1, stride=1):
+def world_pose(path: str, model: str, f0: int, f1: int, stride: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """World landmarks for video frames f0..f1 (every `stride`-th). Returns (n x 33 x 3, frame numbers).
     Only for swings with no 3D from the main pass (old caches) and for the pro reference: it runs the
     pose model again."""
@@ -55,7 +55,7 @@ def world_pose(path, model, f0, f1, stride=1):
     return np.array(out, float), np.array(frames)
 
 
-def clean(a, fps):
+def clean(a: np.ndarray, fps: float) -> np.ndarray:
     """Fill missed frames, then smooth: world depth jitters frame to frame and impact blur makes wrists jump."""
     a = a.copy()
     t = np.arange(len(a))
@@ -73,7 +73,7 @@ def clean(a, fps):
     return a
 
 
-def canonical(a, lefty, addr):
+def canonical(a: np.ndarray, lefty: bool, addr: int) -> np.ndarray:
     """Right-handed, toe line along the target line (+z in MediaPipe axes), mid-hip at address at the origin."""
     a = a.copy()
     if lefty:
@@ -101,7 +101,7 @@ def canonical(a, lefty, addr):
     return a
 
 
-def finish_index(pxm, ev, fps_eff):
+def finish_index(pxm: np.ndarray, ev: dict[str, int], fps_eff: float) -> int:
     """Engine events stop at impact. Finish = hands at their highest within 1.5 s after impact
     (image y is down, so the smallest y)."""
     i0 = ev["impact"]
@@ -112,7 +112,7 @@ def finish_index(pxm, ev, fps_eff):
     return i0 + int(np.nanargmin(hy))
 
 
-def export(path, r, pxm, model):
+def export(path: str, r: dict, pxm: np.ndarray, model: str) -> dict | None:
     """r = analyze_clip() result. pxm = its (filled, right-handed) pixel pose. -> swing3d doc or None.
     Uses the 3D that analyze_clip's pose pass already found (r["_body"]), so it takes no extra time."""
     ev, ef, stride = r["events"], r["event_frames"], r["stride"]

@@ -8,6 +8,7 @@ import datetime
 import json
 import os
 import re
+from typing import Any
 
 from fastapi import HTTPException
 
@@ -19,6 +20,7 @@ os.makedirs(SESSIONS, exist_ok=True)
 
 from swing import (  # noqa: E402
     club,  # noqa: E402
+    confidence,
     scoring,
     style,
 )
@@ -28,24 +30,24 @@ from swing import plan as planner  # noqa: E402
 from swing import practice as P  # noqa: E402
 from swing.scoring import METRICS, load_ranges  # noqa: E402,F401  (METRICS re-exported for the routes)
 
-API_VERSION = 20  # bump when the API's response shapes change; must match web/src/App.jsx
+API_VERSION = 21  # bump when the API's response shapes change; must match web/src/App.jsx
 JOBS = {}  # session name -> running analyze.py process
 PRACTICE = os.path.join(SESSIONS, "practice.json")
 MEDIA = os.path.join(ROOT, "media")  # drill demo images/videos: media/<drill id>.<ext>
 MEDIA_EXT = (".mp4", ".mov", ".webm", ".jpg", ".jpeg", ".png", ".webp", ".gif")
 
 
-def ranges_for(doc):
+def ranges_for(doc: dict | None) -> dict[str, dict]:
     """Tour ranges, re-centred on the pros who swing like this golfer when the swing has a 3D match (swing/style.py)."""
     return style.shifted(load_ranges(), (doc or {}).get("match"))
 
 
-def shift_arg(doc, metric):
+def shift_arg(doc: dict | None, metric: str) -> list[str]:
     """checkin.py flag that judges a check swing against the same matched-pro range as its session."""
     return ["--shift", str(((doc or {}).get("match") or {}).get("shift", {}).get(metric, 0.0))]
 
 
-def rescore(doc):
+def rescore(doc: dict | None) -> dict | None:
     """Re-score a saved session/swing with the current scoring rules (values are stored, so this
     is instant). Keeps every screen consistent after ranking changes without re-analyzing video."""
     if not doc or "score" not in doc:
@@ -62,7 +64,17 @@ def rescore(doc):
     return doc
 
 
-def score_history(h):
+def session_confidence(name: str, doc: dict) -> dict | None:
+    """The high / medium / low label for a session, from its saved swings (swing/confidence.py)."""
+    clips = [w["clip"] for w in doc.get("swings") or [] if not w.get("error")]
+    swings = {c: read_json(os.path.join(sdir(name), "results", os.path.basename(c) + ".json")) for c in clips}
+    found = [r for r in swings.values() if r]
+    if not found:
+        return None
+    return confidence.of_session(swings.get(doc.get("representative")) or found[0], found)
+
+
+def score_history(h: dict) -> dict:
     """Score one row of history.json with today's rules (the same as rescore() gives its session)."""
     values = h["median"]
     if h.get("swings", 1) == 1:
@@ -71,20 +83,20 @@ def score_history(h):
     return scoring.score(values, ranges_for(h))
 
 
-def add_coach(m):
+def add_coach(m: dict) -> dict:
     """Short coach copy on a scored metric: side (-1/0/1), short phrase, goal, causes, cost, why."""
     side = P.side_of(m) if m.get("urgency", 0) > 3 else 0
     m.update({"side": side, **CT.coach(m["key"], side)})
     return m
 
 
-def safe(name):
+def safe(name: str | None) -> str:
     """A session name made safe for a folder name (letters, digits, _ and -), max 60 characters."""
     s = re.sub(r"[^A-Za-z0-9_-]+", "_", (name or "").strip())[:60]
     return s or datetime.date.today().isoformat()
 
 
-def sdir(name):
+def sdir(name: str) -> str:
     """Folder of a session. Refuses names that would escape the sessions folder."""
     d = os.path.join(SESSIONS, safe(name))
     if not os.path.realpath(d).startswith(os.path.realpath(SESSIONS)):
@@ -92,7 +104,7 @@ def sdir(name):
     return d
 
 
-def read_json(path, default=None):
+def read_json(path: str, default: Any = None) -> Any:
     """Parsed JSON file, or `default` if it's missing or broken."""
     try:
         return json.load(open(path))
@@ -100,33 +112,40 @@ def read_json(path, default=None):
         return default
 
 
-def natural(s):
+def natural(s: str) -> list[int | str]:
     """Sort key that puts range2 before range10."""
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
 
 
-def now():
+def now() -> str:
     """Current local time, to the minute, as an ISO string."""
     return datetime.datetime.now().isoformat(timespec="minutes")
 
 
-def load_state():
+def load_state() -> dict:
     """The saved practice state: {"seen_drills": [...], "range_ladders": {family: rung}}."""
     return read_json(PRACTICE, {})
 
 
-def save_state(st):
+def save_state(st: dict) -> None:
     """Write the practice state back to sessions/practice.json."""
     json.dump(st, open(PRACTICE, "w"), indent=2)
 
 
-def latest_session():
-    """The most recently analyzed session, scored, or None before the first one."""
+def load_history() -> list[dict]:
+    """The golfer's sessions, oldest first (history.json). Demo swings count only until the golfer adds a
+    swing of their own: after that, someone else's scores would spoil their progress."""
     hist = read_json(os.path.join(SESSIONS, "history.json"), [])
+    return [h for h in hist if not h.get("demo")] or hist
+
+
+def latest_session() -> dict | None:
+    """The most recently analyzed session, scored, or None before the first one."""
+    hist = load_history()
     return rescore(read_json(os.path.join(sdir(hist[-1]["session"]), "session.json"))) if hist else None
 
 
-def find_3d(name, s=None):
+def find_3d(name: str, s: dict | None = None) -> str | None:
     """Path of the 3D stick figure for a session's most typical swing (analyze.py, swing/world.py), or None."""
     s = s or read_json(os.path.join(sdir(name), "session.json")) or {}
     res = os.path.join(sdir(name), "results")
@@ -137,7 +156,7 @@ def find_3d(name, s=None):
     return None
 
 
-def with_media(d):
+def with_media(d: dict) -> dict:
     """A copy of the drill with its demo file and right/wrong diagrams attached."""
     d = dict(d)
     dg = DG.diagram_info(d["id"])

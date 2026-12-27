@@ -3,7 +3,8 @@
 // with fast=True plus analyze.py's frame_assets. Browser-only (video, canvas, Web Audio).
 import { analyzePose, TIMING_ERRORS } from "../engine/analyze.js";
 import { firstStrongClick } from "../engine/audio.js";
-import { fillNans } from "../engine/data.js";
+import { fillNans, mirror } from "../engine/data.js";
+import { build3d } from "../engine/world.js";
 
 const SAMPLE_FPS = 60; // frames read per second of video (phone clips are 30-240 fps)
 const MAX_FRAMES = 900; // longest stretch read at once (15 s at 60 fps)
@@ -72,23 +73,27 @@ const seek = (v, t) =>
     v.currentTime = t;
   });
 
-/** Pose on every frame between t0 and t1 seconds: px (pixels), ts (ms). */
+/** Pose on every frame between t0 and t1 seconds: px (pixels), body (3D, metres), ts (ms). */
 async function readPose(v, lm, t0, t1, onFrame) {
   const W = v.videoWidth,
     H = v.videoHeight;
   const n = Math.min(MAX_FRAMES, Math.max(1, Math.floor((t1 - t0) * SAMPLE_FPS) + 1));
   const px = [],
+    body = [],
     ts = [];
   for (let i = 0; i < n; i++) {
     const t = t0 + i / SAMPLE_FPS;
     await seek(v, t);
     clock += 1000 / SAMPLE_FPS;
-    const pts = lm.detectForVideo(v, clock).landmarks?.[0];
+    const found = lm.detectForVideo(v, clock);
+    const pts = found.landmarks?.[0];
+    const world = found.worldLandmarks?.[0];
+    body.push(world ? world.map((q) => [q.x, q.y, q.z]) : Array.from({ length: 33 }, () => [NaN, NaN, NaN]));
     px.push(pts ? pts.map((q) => [q.x * W, q.y * H]) : Array.from({ length: 33 }, () => [NaN, NaN]));
     ts.push(t * 1000);
     onFrame?.(i + 1, n);
   }
-  return { px, ts, W, H };
+  return { px, body, ts, W, H };
 }
 
 /** The body in every frame, for the replay (the same shape as swing/track.py). No plane: the club isn't
@@ -146,8 +151,8 @@ async function frameAssets(v, tMs, p, height = 900) {
  * @param {string} o.model URL of the pose model file
  * @param {boolean} [o.fast] read only from 2.2 s before to 0.9 s after the impact click (range mode)
  * @param {(done: number, total: number) => void} [o.onFrame] progress while reading frames
- * @returns {Promise<object>} analyzePose()'s result plus images {phase: Blob}, keypoints, crops, lines;
- *   or {error} when the swing can't be measured
+ * @returns {Promise<object>} analyzePose()'s result plus images {phase: Blob}, keypoints, crops, lines,
+ *   body3d (engine/world.js); or {error} when the swing can't be measured
  */
 export async function analyzeVideo(file, { ranges, model, fast = true, onFrame }) {
   const [lm, v, { audio, sr }] = await Promise.all([getLandmarker(model), openVideo(file), readAudio(file)]);
@@ -171,6 +176,7 @@ export async function analyzeVideo(file, { ranges, model, fast = true, onFrame }
     const filled = fillNans(pose.px);
     const out = { ...r, fps: SAMPLE_FPS, stride: 1, plane: {}, images: {}, keypoints: {}, crops: {} };
     out.lines = linesOf(pose, filled);
+    out.body3d = build3d("you", r, r.lefty ? mirror(filled, pose.W) : filled, pose.body, SAMPLE_FPS);
     for (const [ph, ev] of PHASES) {
       const i = r.events[ev];
       const a = await frameAssets(v, pose.ts[i], filled[i]);

@@ -2,10 +2,10 @@
 
     python tools/export_practice_data.py
 
-Writes web/src/engine/practice-data.json. The in-browser engine (web/src/engine/practice.js and
-range.js) reads its drills and text from that file, so the Python files stay the one place to edit
-them. Run this again after changing swing/practice.py, content.py, plan.py, diagrams.py, the drills in
-swing/range.py, or data/ranges.json or data/pro_pose.json.
+Writes web/src/engine/practice-data.json, pro-styles.json and pro-3d.json. The in-browser engine
+(web/src/engine/) reads its drills, text and pro data from those files, so the Python files stay the one
+place to edit them. Run this again after changing swing/practice.py, content.py, plan.py, diagrams.py, the
+drills in swing/range.py, or ranges, pro_pose, pro_styles or pro_3d in data/.
 tests/test_export.py fails if the JSON is out of date.
 """
 
@@ -22,6 +22,11 @@ from swing import practice as P  # noqa: E402
 from swing import range as RG  # noqa: E402
 
 OUT = os.path.join(ROOT, "web", "src", "engine", "practice-data.json")
+# Pro data the browser loads only when it needs it (style matching, the 3D view): the same data, no spaces.
+COPIES = {
+    os.path.join(ROOT, "web", "src", "engine", "pro-styles.json"): "data/pro_styles.json",
+    os.path.join(ROOT, "web", "src", "engine", "pro-3d.json"): "data/pro_3d.json",
+}
 
 
 def _by_side(table):
@@ -84,7 +89,16 @@ def as_text(data):
     return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
 
 
+def as_copy(rel):
+    """The exact contents of one copied pro data file."""
+    return json.dumps(_read(rel), separators=(",", ":")) + "\n"
+
+
 if __name__ == "__main__":
+    for path, rel in COPIES.items():
+        with open(path, "w") as f:
+            f.write(as_copy(rel))
+        print("wrote", os.path.relpath(path, ROOT), f"({os.path.getsize(path) // 1024} KB)")
     with open(OUT, "w") as f:
         f.write(as_text(build_data()))
     print("wrote", os.path.relpath(OUT, ROOT), f"({os.path.getsize(OUT) // 1024} KB)")

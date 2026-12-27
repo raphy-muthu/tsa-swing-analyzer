@@ -11,7 +11,7 @@ import subprocess
 import sys
 from typing import List
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from .common import JOBS, ROOT, SESSIONS, natural, read_json, rescore, safe, sdir
 
@@ -19,7 +19,7 @@ router = APIRouter()
 MAX_CLIPS = 3  # swings added at once; the score is their median
 
 
-def new_session_name():
+def new_session_name() -> str:
     """Today's next free session name. Every session made in the app is <date>_range<n>, range session or
     not: "latest" is decided by sorting the names, so they must all count up in the order they were made."""
     base = f"{datetime.date.today().isoformat()}_range"
@@ -29,7 +29,7 @@ def new_session_name():
     return n
 
 
-def clip_names(names):
+def clip_names(names: list[str | None]) -> list[str]:
     """A file name for each upload. Results are stored by name without its ending, and phones send several
     videos with the same one ("trim.mov"), so a repeat gets a number."""
     out, taken = [], set()
@@ -43,7 +43,7 @@ def clip_names(names):
     return out
 
 
-async def save_clips(name, clips):
+async def save_clips(name: str, clips: list[UploadFile]) -> None:
     """Write the uploaded videos into the session's clips folder."""
     d = os.path.join(sdir(name), "clips")
     os.makedirs(d, exist_ok=True)
@@ -53,7 +53,7 @@ async def save_clips(name, clips):
                 out.write(chunk)
 
 
-def start_analysis(name):
+def start_analysis(name: str) -> None:
     """Run analyze.py on a session's clips in the background, in fast mode (impact by sound)."""
     d = sdir(name)
     log = open(os.path.join(d, "run.log"), "w")
@@ -74,7 +74,7 @@ def start_analysis(name):
     )
 
 
-def status(name: str):
+def status(name: str) -> dict:
     """Progress of a session's analyze.py job. skipped: swings that couldn't be read, once it is finished."""
     n = safe(name)
     d = sdir(n)
@@ -110,7 +110,7 @@ def status(name: str):
 
 
 @router.get("/api/swings")
-def swings_list():
+def swings_list() -> dict:
     """Every analyzed swing, newest first, for the Analysis tab and for a range session that reuses
     earlier ones."""
     out = []
@@ -142,18 +142,21 @@ def swings_list():
 
 
 @router.post("/api/swings")
-async def add_swings(clips: List[UploadFile] = File(...)):
-    """Analyze 1-3 swings without a range session."""
+async def add_swings(clips: List[UploadFile] = File(...), demo: bool = Form(False)) -> dict:
+    """Analyze 1-3 swings without a range session. demo: one of the app's demo swings, not the golfer's own
+    (analyze.py marks its history row, see common.load_history)."""
     if len(clips) > MAX_CLIPS:
         raise HTTPException(400, f"Add up to {MAX_CLIPS} videos at a time")
     name = new_session_name()
     await save_clips(name, clips)
+    if demo:
+        open(os.path.join(sdir(name), "demo"), "w").close()
     start_analysis(name)
     return {"name": name}
 
 
 @router.get("/api/sessions/{name}/status")
-def add_status(name: str):
+def add_status(name: str) -> dict:
     """How far the analysis of added swings is."""
     if not os.path.isdir(sdir(name)):
         raise HTTPException(404, "Swing not found")

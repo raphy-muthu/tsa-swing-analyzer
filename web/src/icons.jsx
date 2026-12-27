@@ -53,6 +53,11 @@ export const SHAPES = {
       <path d="M5 12h14M12 5v14" />
     </>
   ),
+  play: (
+    <>
+      <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
+    </>
+  ),
   sun: (
     <>
       <circle cx="12" cy="12" r="4.5" />

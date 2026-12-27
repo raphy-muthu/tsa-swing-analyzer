@@ -10,6 +10,7 @@ thing to fix, and averaging would hide it.
 """
 
 import json
+import math
 import os
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "data")
@@ -106,13 +107,19 @@ STYLE_NOTES = {
 }
 
 
-def load_ranges():
+def load_ranges() -> dict[str, dict]:
     """Tour percentiles per metric (p2_5, p15, p50, p85, p97_5, noise) from data/ranges.json,
     built from the 193 GolfDB swings by tools/reference/build_ranges.py."""
     return json.load(open(os.path.join(ROOT, "ranges.json")))
 
 
-def urgency(v, r):
+def round_score(u: float) -> int:
+    """Whole-number score with halves rounded up, like Math.round in the app. Python's round() sends 4.5
+    to 4, so the same swing could read 4 in a report and 5 on the phone."""
+    return math.floor(u + 0.5)
+
+
+def urgency(v: float, r: dict) -> tuple[float, int]:
     """1-3 inside the middle 70% of pros, 3-6 in the outer pros (2.5th-15th / 85th-97.5th
     percentile), 6-10 beyond almost every pro: 10 = one full band width past the most
     extreme 2.5% of pros. Returns (score, side): side -1 too low, +1 too high, 0 fine."""
@@ -134,7 +141,7 @@ def urgency(v, r):
     return min(10.0, 6 + 4 * (out - span) / width), side
 
 
-def score(m, ranges=None):
+def score(m: dict[str, float], ranges: dict[str, dict] | None = None) -> dict:
     """m: dict from metrics.compute. Returns per-metric, per-phase and overall urgency."""
     ranges = ranges or load_ranges()
     items = []
@@ -153,7 +160,7 @@ def score(m, ranges=None):
                 "p15": r["p15"],
                 "p50": r["p50"],
                 "p85": r["p85"],
-                "urgency": int(round(u)),
+                "urgency": round_score(u),
                 "urgency_raw": round(u, 2),
                 "priority": prio,
                 "issue": None if side == 0 else (low_txt if side < 0 else high_txt),

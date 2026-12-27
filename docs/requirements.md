@@ -30,6 +30,9 @@ no alignment sticks, no launch monitor, no coach.
 | R9 | Drills use only common range gear. | test_range.py checks every drill's gear |
 | R10 | Remember where each fault's drill ladder stands, so the next session starts at the right level. | range_finish in routes/range.py |
 | R11 | Show progress over time and every past session. | Progress tab, Swing history |
+| R12 | Say how sure each result is, and what to change next time. | test_confidence.py; confidence.test.js |
+| R13 | Check the camera position before the golfer films. | camcheck.test.js |
+| R14 | Let someone try the app with no video of their own, without mixing the demo into their progress. | test_api.py; server.test.js |
 
 ## How well it must do it
 
@@ -50,4 +53,5 @@ no alignment sticks, no launch monitor, no coach.
   Garmin R50 / GSPro CSV next to the clips, but it isn't used for scoring).
 - Club head speed.
 - Logging every ball. The drill's prop gives the feedback; the check swing is the measurement.
-- Running without the computer. The phone needs the Mac on the same network (the in-browser engine in web/src/engine is the planned fix).
+- Swing plane in the browser version. Finding the club shaft needs the computer version.
+- Working with no internet. The browser version downloads the pose model.
