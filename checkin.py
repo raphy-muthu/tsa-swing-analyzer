@@ -66,7 +66,7 @@ for k, clip in enumerate(a.clips, 1):
                 visual["crops"][ph] = box
 ok = [p for p in per if "value" in p]
 if not ok:
-    raise SystemExit("no swings analyzed: no golfer found in any clip")
+    raise SystemExit("no swings analyzed: " + "; ".join(sorted({p["error"] for p in per})))
 med = float(np.median([p["value"] for p in ok]))
 u, side = scoring.urgency(med, R[a.metric])
 json.dump(

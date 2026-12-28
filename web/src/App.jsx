@@ -13,10 +13,14 @@ import Drills, { DrillDetail } from "./screens/Drills.jsx";
 import AddSwing from "./screens/AddSwing.jsx";
 import Analysis from "./screens/Analysis.jsx";
 import About from "./screens/About.jsx";
+import { Assign, Coach } from "./screens/Coach.jsx";
+import Share from "./screens/Share.jsx";
+import Tempo from "./screens/Tempo.jsx";
 
 // Hash routes: #/  #/about (landing page)  #/history  #/welcome (opens the tour)  #/range  #/drills[/<family>]  #/drill/<id>  #/do/<id>
 // #/add[/<session>] (add a swing; with a session: its progress)  #/demo (reads the first demo swing)
 // #/s/<session>  #/analysis[/<session>[/<clip>]]?metric=<key>&view=compare|video|3d  #/live?metric=<key>
+// #/share/<session> (a picture, and a link for a coach)  #/coach?d=  #/assign?d= (the two coach links)  #/tempo
 // (#/see3d/<session>, the old 3D screen, opens Analysis on its 3D view)
 function parse() {
   const raw = window.location.hash.replace(/^#/, "") || "/";
@@ -70,7 +74,7 @@ const TABS = [
 ];
 
 // Must match API_VERSION in server.py. A mismatch means the server was started before an update.
-const API_VERSION = 21;
+const API_VERSION = 22;
 
 function useServerCheck() {
   const [stale, setStale] = useState(false);
@@ -114,7 +118,7 @@ export default function App() {
   useEffect(() => {
     if (a === "welcome") tour.start();
     else if (!window.location.hash && !tour.firstRunDone()) window.location.replace("#/about");
-    else if (a !== "about") tour.startIfNew();
+    else if (!["about", "coach", "assign"].includes(a)) tour.startIfNew(); // a coach came for one page
   }, [a]);
 
   if (a === "about") return <About />;
@@ -142,6 +146,16 @@ export default function App() {
     bar = false;
   } else if (a === "drills") {
     screen = <Drills family={b} metric={query.get("metric")} />;
+    tab = "drills";
+  } else if (a === "share" && b) screen = <Share name={b} />;
+  else if (a === "coach") {
+    screen = <Coach data={query.get("d")} />;
+    bar = false;
+  } else if (a === "assign") {
+    screen = <Assign data={query.get("d")} />;
+    tab = "range";
+  } else if (a === "tempo") {
+    screen = <Tempo />;
     tab = "drills";
   } else if (a === "drill" && b) {
     screen = <DrillDetail id={b} />;

@@ -8,9 +8,11 @@
 //
 // Only in the Mac version: finding the club shaft (swing/club.py, club3d.py), so no swing-plane scores and no
 // club in 3D, and the 3D swings of single pros. docs/decisions.md says why.
+import { validAssignment } from "../coachlink.js";
 import { ofSession, ofSwing } from "../engine/confidence.js";
 import { SWAP } from "../engine/data.js";
 import * as P from "../engine/practice.js";
+import { due, naturalCompare, retest, trends } from "../engine/progress.js";
 import {
   adapt,
   ballsIn,
@@ -19,14 +21,18 @@ import {
   chooseFocus,
   clubNote,
   CLUBS,
+  coachPick,
   focusFor,
   summarize,
 } from "../engine/range.js";
 import { match, shifted } from "../engine/style.js";
 import { METRICS, roundScore, score, urgencyRaw } from "../engine/scoring.js";
+import { oneAtATime } from "./queue.js";
+
+export { naturalCompare };
 
 /** Must match API_VERSION in routes/common.py and web/src/App.jsx. */
-export const API_VERSION = 21;
+export const API_VERSION = 22;
 const NO_3D = "This swing was read before the browser had 3D. Add it again to see it in 3D.";
 const MAX_CLIPS = 3; // as in routes/uploads.py
 const KEEP_VIDEOS = 6; // slow-motion clips are big, so the browser only keeps the newest ones
@@ -40,19 +46,6 @@ export class HttpError extends Error {
 }
 
 // ---------------------------------------------------------------- small helpers
-/** Sort order that puts range2 before range10 (common.natural). */
-export function naturalCompare(a, b) {
-  const parts = (s) => s.split(/(\d+)/).map((t) => (/^\d+$/.test(t) ? Number(t) : t.toLowerCase()));
-  const x = parts(a),
-    y = parts(b);
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    if (x[i] === y[i]) continue;
-    if (typeof x[i] === typeof y[i]) return x[i] < y[i] ? -1 : 1;
-    return typeof x[i] === "number" ? -1 : 1;
-  }
-  return x.length - y.length;
-}
-
 /** numpy.median: the middle value, or the mean of the two middle values. */
 export function median(xs) {
   const s = [...xs].sort((a, b) => a - b);
@@ -114,6 +107,13 @@ export function createLocalServer({
 }) {
   const jobs = new Map(); // session -> {running, failed, error, done, total, promise}
   const checkJobs = new Map(); // session -> {running, failed, error, promise}
+  const reserved = new Set(); // names given out, so two starts at the same moment can't share one
+  const readOne = analyze && oneAtATime(analyze);
+  const addHistory = oneAtATime(async (row) => {
+    const hist = [...(await allHistory()).filter((h) => h.session !== row.session), row];
+    hist.sort((a, b) => naturalCompare(a.session, b.session));
+    await store.put("kv", "history", hist);
+  });
   const now = () => localMinute(clock());
 
   const kv = async (key, fallback) => (await store.get("kv", key)) ?? fallback;
@@ -167,7 +167,65 @@ export function createLocalServer({
 
   async function latestSession() {
     const hist = await history();
-    return hist.length ? rescore(await store.get("sessions", hist[hist.length - 1].session)) : null;
+    if (!hist.length) return null;
+    return addChecks(rescore(await store.get("sessions", hist[hist.length - 1].session)));
+  }
+
+  /** Is this session one of the demo swings, or practice built on one? (common.is_demo) */
+  const demoNames = async () => new Set((await allHistory()).filter((h) => h.demo).map((h) => h.session));
+
+  /** The golfer's practiced range sessions, oldest first, for engine/progress.js (common.range_rows). */
+  async function rangeRows(before = null) {
+    const out = [];
+    for (const n of (await store.keys("ranges")).sort(naturalCompare)) {
+      if (before && naturalCompare(n, before) >= 0) break;
+      const st = await store.get("ranges", n);
+      if (!st?.plan || st.demo || !st.progress.some((p) => p.done)) continue;
+      const { plan, check } = st;
+      out.push({
+        session: n,
+        focus: plan.focus ?? null,
+        start_rung: plan.start_rung ?? null,
+        club: st.club ?? null,
+        drills: plan.blocks
+          .filter((b, i) => st.progress[i]?.done && ["hold", "drill", "feel"].includes(b.kind) && b.steps[0])
+          .map((b) => b.steps[0].name),
+        check: check ? { urgency: check.urgency, value: check.value, passed: check.passed } : null,
+        retest: st.retest ?? null,
+      });
+    }
+    return out;
+  }
+
+  /** Put the swing checks filmed since this session into its scores (common.add_checks). */
+  async function addChecks(doc) {
+    if (!doc) return doc;
+    const done = (await rangeRows()).filter((r) => r.check && naturalCompare(r.session, doc.name) >= 0);
+    if (!done.length) return doc;
+    const values = Object.fromEntries(done.map((r) => [r.focus.metric, r.check.value]));
+    for (const m of doc.score.metrics) m.value = values[m.key] ?? m.value;
+    const { session, focus, check } = done.at(-1);
+    doc.checked = {
+      session,
+      metric: focus.metric,
+      label: focus.label,
+      start: focus.urgency,
+      now: check.urgency,
+      passed: check.passed,
+    };
+    return rescore(doc);
+  }
+
+  /** How the last practiced fault did in this session's opening swings, or null (range.retest_of). */
+  async function retestOf(name, sess, club) {
+    const rows = await rangeRows(name);
+    const m = sess.score.metrics.find((x) => x.key === due(rows)?.metric);
+    return m ? retest(rows, m.urgency, name, club) : null;
+  }
+
+  function validClub(club) {
+    if (!CLUBS.includes(club)) throw new HttpError(400, "Club must be driver, wood, iron or wedge");
+    return club;
   }
 
   async function newSessionName() {
@@ -177,9 +235,13 @@ export function createLocalServer({
       ...(await store.keys("ranges")),
       ...jobs.keys(),
     ]);
-    let n = base,
-      k = 2;
-    while (taken.has(n)) n = `${base}${k++}`;
+    // one past the highest number used today: filling a gap would make a new session sort as an old one
+    const used = [...taken, ...reserved]
+      .filter((n) => n.startsWith(base) && /^\d*$/.test(n.slice(base.length)))
+      .map((n) => Number(n.slice(base.length)) || 1);
+    const k = Math.max(0, ...used) + 1;
+    const n = k === 1 ? base : `${base}${k}`;
+    reserved.add(n);
     return n;
   }
 
@@ -221,14 +283,16 @@ export function createLocalServer({
   async function readClip(file) {
     if (!analyze) throw new HttpError(501, "Video analysis isn't available here.");
     try {
-      return await analyze(file, { fast: true });
+      return await readOne(file, { fast: true });
     } catch (e) {
-      return { error: e?.message?.startsWith("no golfer") ? e.message : "couldn't read this clip" };
+      return {
+        error: /^(no golfer|the pose model)/.test(e?.message) ? e.message : "couldn't read this clip",
+      };
     }
   }
 
   // ------------------------------------------------------------ analysis of filmed swings (analyze.py)
-  async function analyzeSession(name, files, job, demo = false) {
+  async function analyzeSession(name, files, job, { club, demo = false }) {
     const results = [];
     const taken = new Set();
     for (const [i, file] of files.entries()) {
@@ -238,7 +302,7 @@ export function createLocalServer({
       for (let n = 2; taken.has(base.toLowerCase()); n++) base = `${stem}_${n}`; // phones repeat names
       taken.add(base.toLowerCase());
       const raw = await readClip(file);
-      const r = { ...raw, clip: file.name || base, swing_no: k, clip_base: base };
+      const r = { ...raw, clip: file.name || base, swing_no: k, clip_base: base, club };
       delete r.images;
       delete r.lines;
       delete r.body3d;
@@ -264,10 +328,11 @@ export function createLocalServer({
     const sc = score(med, rangesFor(rep)); // the most typical swing decides who you swing like
     const hist = (await allHistory()).filter((h) => h.session !== name);
     const before = hist.filter((h) => naturalCompare(h.session, name) < 0 && !h.demo);
-    hist.push({
+    await addHistory({
       session: name,
       analyzed: now(),
       swings: ok.length,
+      club,
       overall: sc.overall,
       phases: sc.phases,
       urgency: Object.fromEntries(sc.metrics.map((m) => [m.key, m.urgency])),
@@ -275,12 +340,11 @@ export function createLocalServer({
       match: rep.match,
       ...(demo && { demo }),
     });
-    hist.sort((a, b) => naturalCompare(a.session, b.session));
-    await store.put("kv", "history", hist);
     await store.put("sessions", name, {
       name,
       analyzed: now(),
       swing_count: ok.length,
+      club,
       score: sc,
       notes: [
         `Session median of ${ok.length} swings. Pictures from swing ${rep.swing_no}, the most typical one.`,
@@ -364,14 +428,35 @@ export function createLocalServer({
     const swings = [];
     for (const w of sess.swings.filter((w) => !w.error))
       swings.push(rescore(await store.get("results", `${name}/${w.clip}`)));
-    const [focus, reason, warning] = st.chosen
-      ? focusFor(sess.score, st.chosen.family, st.chosen.metric ?? null)
-      : chooseFocus(
-          sess.score,
-          swings.filter(Boolean).map((w) => w.score),
-        );
-    const rung = focus ? ((await loadState()).range_ladders || {})[focus.family] : null;
+    const { coach, demo } = st;
+    const rt = demo || st.reused ? null : await retestOf(name, sess, st.club);
+    let focus, reason, warning;
+    if (coach) {
+      // the golfer chose their coach's pick
+      [focus, , warning] = focusFor(sess.score, P.FAMILY_OF[coach.metric], coach.metric);
+      reason = "coach";
+    } else if (rt && !rt.held) {
+      // the last fix didn't last: work on it again
+      [focus, , warning] = focusFor(sess.score, rt.family, rt.metric);
+      reason = "retest";
+    } else if (st.chosen) {
+      [focus, reason, warning] = focusFor(sess.score, st.chosen.family, st.chosen.metric ?? null);
+    } else {
+      [focus, reason, warning] = chooseFocus(
+        sess.score,
+        swings.filter(Boolean).map((w) => w.score),
+      );
+    }
+    const pst = await loadState();
+    const ladders = (pst.range_ladders ||= {});
+    if (rt) ladders[rt.family] = rt.rung;
+    const rung = coach ? coach.rung : focus && !demo ? ladders[focus.family] : null;
     const plan = build(focus, st.bucket, rung ?? null);
+    if (coach) {
+      coachPick(plan, P.drillById(coach.drill), coach.rung);
+      if (JSON.stringify(pst.coach) === JSON.stringify(coach)) delete pst.coach; // used now
+    }
+    if (rt || coach) await saveState(pst);
     if (focus) {
       const fm = sess.score.metrics.find((m) => m.key === focus.metric);
       const fam = P.FAMILIES[focus.family];
@@ -392,6 +477,7 @@ export function createLocalServer({
     plan.reason = reason;
     Object.assign(st, {
       plan,
+      retest: rt,
       progress: plan.blocks.map(() => ({ hits: 0, misses: 0, done: false })),
       swing_count: swings.length,
       overall: sess.score.overall,
@@ -413,6 +499,10 @@ export function createLocalServer({
       if (!r) throw new HttpError(404, `Swing not found: ${pk.session} / ${pk.clip}`);
       docs.push([pk, r]);
     }
+    const [first, r1] = docs[0];
+    const club = r1.club || (await store.get("ranges", first.session))?.club || "driver";
+    const demos = await demoNames();
+    const demo = picks.some((pk) => demos.has(pk.session)); // practice on a demo swing isn't the golfer's own
     const name = await newSessionName();
     const swings = [];
     const copies = [];
@@ -436,6 +526,7 @@ export function createLocalServer({
       name,
       analyzed: now(),
       swing_count: docs.length,
+      club,
       score: sc,
       swings,
       images: rep.images,
@@ -446,7 +537,15 @@ export function createLocalServer({
       reused: true,
       match: rep.match ?? null,
     });
-    await store.put("ranges", name, { bucket, created: now(), plan: null, reused: picks, ...extra });
+    await store.put("ranges", name, {
+      bucket,
+      club,
+      created: now(),
+      plan: null,
+      reused: picks,
+      ...(demo && { demo }),
+      ...extra,
+    });
     return { name };
   }
 
@@ -534,7 +633,7 @@ export function createLocalServer({
           urgency: Object.fromEntries(sc.metrics.map((m) => [m.key, m.urgency])),
         });
       }
-      const latest = hist.length ? rescore(await store.get("sessions", hist[hist.length - 1].session)) : null;
+      const latest = await latestSession();
       if (latest) {
         latest.has_3d = !!(await sessionBody(latest.name, latest));
         latest.confidence = await sessionConfidence(latest.name, latest);
@@ -552,14 +651,16 @@ export function createLocalServer({
     },
 
     async history() {
-      const hist = Object.fromEntries((await history()).map((h) => [h.session, h]));
+      const rows = await history();
+      const own = rows.some((h) => !h.demo);
+      const hist = Object.fromEntries(rows.map((h) => [h.session, h]));
       const rangeNames = new Set(await store.keys("ranges"));
       const names = new Set([...(await store.keys("sessions")), ...rangeNames]);
       const out = [];
       for (const n of names) {
         if (rangeNames.has(n)) {
           const rg = await store.get("ranges", n);
-          if (!rg.plan) continue;
+          if (!rg.plan || (own && rg.demo)) continue; // practice on a demo swing leaves with the demo
           const chk = rg.check;
           out.push({
             session: n,
@@ -567,6 +668,7 @@ export function createLocalServer({
             date: n.slice(0, 10),
             overall: rg.overall ?? null,
             swings: rg.swing_count ?? null,
+            demo: !!rg.demo,
             finished: !!rg.finished,
             check: chk ? { start: chk.start_urgency, now: chk.urgency, passed: chk.passed } : null,
           });
@@ -620,6 +722,7 @@ export function createLocalServer({
     },
 
     async swings() {
+      const demos = await demoNames();
       const out = [];
       for (const key of await store.keys("results")) {
         const r = rescore(await store.get("results", key));
@@ -634,6 +737,7 @@ export function createLocalServer({
           fix_first: ff ? ff.label : null,
           image: (r.images || {}).setup ?? null,
           reused: false,
+          demo: demos.has(key.slice(0, i)),
         });
       }
       out.sort((a, b) => naturalCompare(b.session, a.session) || naturalCompare(b.clip, a.clip));
@@ -668,37 +772,43 @@ export function createLocalServer({
     },
 
     /** POST /api/range: start a range session from 1-2 filmed swings (analysis runs in the background). */
-    async rangeCreate(files, bucket = "medium", club = "driver") {
+    async rangeCreate(files, bucket = "medium", club = "driver", useCoach = false) {
       bucket = validBucket(bucket);
-      if (!CLUBS.includes(club)) throw new HttpError(400, "Club must be driver, wood, iron or wedge");
+      validClub(club);
       const clips = [...files].slice(0, 2);
       if (!clips.length) throw new HttpError(400, "Film 1 or 2 swings");
       const name = await newSessionName();
-      await store.put("ranges", name, { bucket, club, created: now(), plan: null });
-      startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job));
+      const coach = useCoach && (await loadState()).coach;
+      await store.put("ranges", name, { bucket, club, created: now(), plan: null, ...(coach && { coach }) });
+      startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job, { club }));
       return { name };
     },
 
-    /** Analyze 1-3 swings without a range session. demo: one of the app's demo swings, not the golfer's. */
-    async addSwings(files, demo = false) {
+    /** Analyze 1-3 swings without a range session. club: what they were hit with. demo: one of the app's
+     * demo swings, not the golfer's. */
+    async addSwings(files, { club = "driver", demo = false } = {}) {
+      validClub(club);
       const clips = [...files];
       if (!clips.length) throw new HttpError(400, "Choose a video first");
       if (clips.length > MAX_CLIPS) throw new HttpError(400, `Add up to ${MAX_CLIPS} videos at a time`);
       const name = await newSessionName();
-      startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job, demo));
+      startJob(jobs, name, clips.length, (job) => analyzeSession(name, clips, job, { club, demo }));
       return { name };
     },
 
     async addStatus(name) {
       const s = await store.get("sessions", name);
-      return { ...status(name, !!s), skipped: (s?.swings || []).filter((w) => w.error).length };
+      const bad = (s?.swings || []).filter((w) => w.error);
+      const why = [...new Set(bad.map((w) => w.error))].sort().join("; ") || null;
+      return { ...status(name, !!s), skipped: bad.length, why };
     },
 
     async rangeFromSwings(item) {
       const picks = (item?.swings || []).slice(0, 2);
       const bucket = validBucket(item?.bucket ?? "medium");
       if (!picks.length) throw new HttpError(400, "Pick 1 or 2 swings");
-      return reuseSwings(picks, bucket);
+      const coach = item.coach && (await loadState()).coach;
+      return reuseSwings(picks, bucket, coach ? { coach } : {});
     },
 
     async rangePractice(item) {
@@ -816,7 +926,7 @@ export function createLocalServer({
       const st = await rangePlan(name);
       const plan = st.plan || {};
       const focus = plan.focus;
-      if (focus && !st.finished) {
+      if (focus && !st.finished && !st.demo) {
         const pst = await loadState();
         const lad = (pst.range_ladders ||= {});
         const start = plan.start_rung ?? P.startRung(focus.urgency);
@@ -827,6 +937,31 @@ export function createLocalServer({
       await store.put("ranges", name, st);
       const { check_result: _r, check_applied: _a, ...out } = st;
       return { ...out, summary: summarize(plan, st.progress || [], st.check ?? null) };
+    },
+
+    // ---------------------------------------------------------- progress and coach (routes/progress.py)
+    /** Each fault's trend, what the next session retests, and an assignment that is waiting. */
+    async progress() {
+      const rows = await rangeRows();
+      const swings = (await allHistory())
+        .filter((h) => h.median && !h.demo)
+        .map((h) => ({
+          session: h.session,
+          urgency: Object.fromEntries(score(h.median, rangesFor(h)).metrics.map((m) => [m.key, m.urgency])),
+        }));
+      return { faults: trends(swings, rows), retest: due(rows), coach: (await loadState()).coach ?? null };
+    },
+
+    /** Save a coach's assignment for the next range session. An empty item removes it. */
+    async setCoach(item) {
+      const st = await loadState();
+      if (Object.keys(item || {}).length) {
+        const a = validAssignment(item); // anyone can write a link
+        if (!a) throw new HttpError(400, "This coach link can't be used");
+        st.coach = { ...a, received: now() };
+      } else delete st.coach;
+      await saveState(st);
+      return { coach: st.coach ?? null };
     },
 
     // ---------------------------------------------------------- drill library (routes/drills.py)

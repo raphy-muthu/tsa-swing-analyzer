@@ -1,6 +1,8 @@
 // Session plan: the focus, time and gear, and every block of the bucket in order.
 import { Gear, ICONS, Screen, Stats, Tags, Thumb, plural } from "../../kit.jsx";
 import { Icon } from "../../icons.jsx";
+import { CoachNote } from "./CoachPick.jsx";
+import { RetestResult } from "./Retest.jsx";
 import { KIND_GROUP, dose, minutes } from "./shared.js";
 
 export function Plan({ s, current, tabBar, onStart, onEnd }) {
@@ -97,6 +99,11 @@ export function Plan({ s, current, tabBar, onStart, onEnd }) {
             <p className="d-body">Nothing to fix today. This bucket is targets with a full routine.</p>
           )}
         </div>
+        {plan.reason === "coach" ? (
+          <CoachNote a={s.coach} />
+        ) : (
+          <RetestResult r={s.retest} focus={plan.focus?.metric} />
+        )}
         <Stats
           items={[
             [minutes(total), "minutes"],

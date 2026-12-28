@@ -45,6 +45,12 @@ flowchart LR
    Slow, 70%, Full) fills the bucket from easy to realistic (`swing/practice.py`, `swing/range.py`).
 6. **Check swing.** One filmed swing mid-session re-measures the fault. Passed: on to targets and
    holes, and next time starts a level higher. Not yet: the rest of the bucket goes back to drills.
+7. **Retest.** The next session's first swings measure that fault again, to see if the fix lasted
+   (`swing/progress.py`). Progress shows every score since the work started.
+
+Also in the app: a link that lets a coach see your scores and stick figure and send back a drill and a
+note, a before-and-after card to share, tempo compared with tour players plus tones to swing to, and a
+hands-free mode that counts your balls by sound and says your swing thought.
 
 **Accuracy** (`python -m tools.reference.eval_phases`, on the half of GolfDB the settings were not tuned on):
 impact within 5 frames of the labelled frame on 97% of swings, the top on 78%, and the same address
@@ -79,7 +85,7 @@ certificate is made by your own computer, so Safari warns once; the camera needs
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest              # 80 unit and API tests, about 2 seconds
+python -m pytest              # 139 unit and API tests
 ruff check . && ruff format --check .    # Python lint and format
 (cd web && npm run lint && npm run format:check && npm test)   # web lint, format, engine tests
 python tests/make_clips.py    # once: builds the end-to-end test clips
@@ -96,6 +102,7 @@ GitHub Actions runs all of these except e2e.py, plus the web build, on every pus
 | `tests/test_phases.py` | phase detection on a synthetic swing with known frames |
 | `tests/test_range.py` | buckets, session building, the check swing, passing rules, drill gear |
 | `tests/test_plan.py` | the report drills use only common gear and each has a cue |
+| `tests/test_progress.py` | the retest, trends, tempo, coach assignments, demo swings kept apart |
 | `tests/test_api.py` | every screen's endpoint on a fresh install, bad input, path traversal |
 | `tests/e2e.py` | left-handers, no sound, iPhone HEVC, portrait, 30 fps, two swings in a clip, no golfer, broken files |
 
@@ -116,14 +123,17 @@ swing/            the analysis engine (no web code)
   practice.py       fault families, drill ladders, drills
   content.py        drill text as shown in the app
   range.py          bucket -> session blocks, check-swing adapt, summary
+  progress.py       the retest and the trend for each fault
+  tempo.py          backswing-to-downswing ratio
   diagrams.py       right/wrong drill pictures drawn from the pro skeleton
 analyze.py        analyze a session folder (run by the server)
 checkin.py        score one check swing on one metric
 server.py         web server: serves the app, mounts the API routes
-routes/           API endpoints: sessions, uploads, drills, range, models, common helpers
+routes/           API endpoints: sessions, uploads, drills, range, progress, models, common helpers
 web/src/          the phone app (React + Vite)
   App.jsx           routes and tab bar
-  screens/          Progress, Range, Drills, Session, History, Analysis, SwingCam, LiveCheck, About
+  screens/          Progress, Range, Drills, Session, History, Analysis, SwingCam, LiveCheck, About,
+                    Share, Coach, Tempo
   kit.jsx           shared components
   photo.jsx         "you vs. a typical pro" photo overlay
   engine/, local/   the same analysis and API in JavaScript, for running with no computer

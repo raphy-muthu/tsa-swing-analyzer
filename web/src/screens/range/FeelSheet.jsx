@@ -26,7 +26,10 @@ export function knobColor(frac, theme) {
   return `oklch(${m(0)} ${m(1)} ${m(2)})`;
 }
 
-export function FeelSheet({ done, next, onClose, onNext }) {
+const AUTO_MS = 12000;
+
+/** auto: hands-free mode counted the last ball, so go on by itself unless the golfer touches the sheet. */
+export function FeelSheet({ done, next, onClose, onNext, auto = false }) {
   const theme = rangeTheme();
   const [v, setV] = useState(null);
   const [sliding, setSliding] = useState(false);
@@ -44,6 +47,17 @@ export function FeelSheet({ done, next, onClose, onNext }) {
     },
     [],
   );
+  const [waiting, setWaiting] = useState(auto);
+  const go = useRef(null);
+  go.current = () => {
+    setBusy(true);
+    onNext(null).catch(() => setBusy(false));
+  };
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const t = setTimeout(() => go.current(), AUTO_MS);
+    return () => clearTimeout(t);
+  }, [waiting]);
   const close = () => {
     if (closing) return;
     startY.current = null;
@@ -71,6 +85,8 @@ export function FeelSheet({ done, next, onClose, onNext }) {
   const night = theme === "night";
   return (
     <div
+      onPointerDownCapture={() => setWaiting(false)}
+      onKeyDownCapture={() => setWaiting(false)}
       className={`d-sheetwrap ${night ? "d-range night" : ""}`}
       style={night ? { padding: 0, background: "transparent" } : undefined}
     >
@@ -217,7 +233,7 @@ export function FeelSheet({ done, next, onClose, onNext }) {
           </button>
           {next && (
             <span style={{ marginTop: -8, textAlign: "center", fontSize: 15, color: "var(--mute)" }}>
-              Next:{" "}
+              {waiting ? "Going on by itself. Next:" : "Next:"}{" "}
               {next.kind === "check"
                 ? "Swing check, one swing"
                 : `${next.title}${next.balls ? `, ${plural(next.balls, "ball")}` : ""}`}

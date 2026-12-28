@@ -5,7 +5,11 @@ import { analyzePose, TIMING_ERRORS } from "../engine/analyze.js";
 import { firstStrongClick } from "../engine/audio.js";
 import { fillNans, mirror } from "../engine/data.js";
 import { build3d } from "../engine/world.js";
+import { within } from "./queue.js";
 
+const UNREADABLE = "couldn't read this clip";
+const LOAD_MS = 20000; // a video that hasn't opened by now never will
+const SEEK_MS = 8000;
 const SAMPLE_FPS = 60; // frames read per second of video (phone clips are 30-240 fps)
 const MAX_FRAMES = 900; // longest stretch read at once (15 s at 60 fps)
 const PHASES = [
@@ -55,23 +59,26 @@ async function readAudio(file) {
 }
 
 function openVideo(file) {
-  return new Promise((resolve, reject) => {
+  const opened = new Promise((resolve, reject) => {
     const v = document.createElement("video");
     v.muted = true;
     v.playsInline = true;
     v.preload = "auto";
     v.src = URL.createObjectURL(file);
     v.onloadeddata = () => resolve(v);
-    v.onerror = () => reject(new Error("couldn't read this clip"));
+    v.onerror = () => reject(new Error(UNREADABLE));
   });
+  return within(LOAD_MS, opened, UNREADABLE);
 }
 
-const seek = (v, t) =>
-  new Promise((resolve) => {
-    if (Math.abs(v.currentTime - t) < 1e-4 && v.readyState >= 2) return resolve();
+const seek = (v, t) => {
+  if (Math.abs(v.currentTime - t) < 1e-4 && v.readyState >= 2) return Promise.resolve();
+  const there = new Promise((resolve) => {
     v.onseeked = () => resolve();
     v.currentTime = t;
   });
+  return within(SEEK_MS, there, UNREADABLE);
+};
 
 /** Pose on every frame between t0 and t1 seconds: px (pixels), body (3D, metres), ts (ms). */
 async function readPose(v, lm, t0, t1, onFrame) {
@@ -155,7 +162,13 @@ async function frameAssets(v, tMs, p, height = 900) {
  *   body3d (engine/world.js); or {error} when the swing can't be measured
  */
 export async function analyzeVideo(file, { ranges, model, fast = true, onFrame }) {
-  const [lm, v, { audio, sr }] = await Promise.all([getLandmarker(model), openVideo(file), readAudio(file)]);
+  const [lm, v, { audio, sr }] = await Promise.all([
+    getLandmarker(model).catch(() => {
+      throw new Error("the pose model didn't load");
+    }),
+    openVideo(file),
+    readAudio(file),
+  ]);
   try {
     const dur = v.duration;
     let t0 = 0,

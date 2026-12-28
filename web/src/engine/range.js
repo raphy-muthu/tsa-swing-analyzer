@@ -11,7 +11,7 @@ import { METRICS } from "./scoring.js";
 
 export const BUCKETS = P.BUCKETS;
 export const CLUBS = ["driver", "wood", "iron", "wedge"];
-const SETUP_FAMILIES = ["address", "arm_hang"]; // faults measured at setup, where posture changes with the club
+export const SETUP_FAMILIES = ["address", "arm_hang"]; // faults measured at setup, where posture changes with the club
 
 /**
  * A caution when a setup fault was filmed with a shorter club than the pros used, else null.
@@ -327,6 +327,15 @@ export function adapt(plan, checkUrgency) {
     withIds(plan);
   }
   return { passed: ok, urgency: checkUrgency, start_urgency: focus.urgency };
+}
+
+/** Put the drill a coach assigned first in the plan: in the block at its level, else in the ball drill. */
+export function coachPick(plan, drill, rung) {
+  const drills = plan.blocks.filter((b) => b.kind === "hold" || b.kind === "drill");
+  const b = drills.find((x) => x.rung === rung) ?? drills.at(-1);
+  b.steps = [drill, ...b.steps.filter((d) => d.id !== drill.id)];
+  b.note = "Your coach picked this drill.";
+  if (b.kind === "drill") b.title = drill.name;
 }
 
 /** Where this fault's ladder starts next time: one level up after a pass. */

@@ -12,6 +12,7 @@ from typing import List
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
+from swing import progress
 from swing import range as RG
 
 from .common import (
@@ -20,12 +21,14 @@ from .common import (
     ROOT,
     SESSIONS,
     P,
+    is_demo,
     latest_session,
     load_ranges,
     load_state,
     natural,
     now,
     planner,
+    range_rows,
     ranges_for,
     read_json,
     rescore,
@@ -35,9 +38,10 @@ from .common import (
     sdir,
     shift_arg,
     style,
+    valid_club,
     with_media,
 )
-from .uploads import new_session_name, save_clips, start_analysis, status
+from .uploads import check_videos, new_session_name, save_clips, start_analysis, status
 
 router = APIRouter()
 RANGE_CHECK_JOBS = {}  # session name -> running checkin.py process for its check swing
@@ -76,15 +80,36 @@ def range_plan(name: str) -> dict | None:
             for w in sess["swings"]
             if not w.get("error")
         ]
-        if st.get("chosen"):  # "Practice this" from the library
+        demo, coach = is_demo(name), st.get("coach")
+        rt = None if demo or st.get("reused") else retest_of(name, sess, st.get("club"))
+        if coach:  # the golfer chose their coach's pick
+            focus, reason, warning = RG.focus_for(
+                sess["score"], P.FAMILY_OF[coach["metric"]], coach["metric"]
+            )
+            reason = "coach"
+        elif rt and not rt["held"]:  # the last fix didn't last: work on it again
+            focus, reason, warning = RG.focus_for(sess["score"], rt["family"], rt["metric"])
+            reason = "retest"
+        elif st.get("chosen"):  # "Practice this" from the library
             focus, reason, warning = RG.focus_for(
                 sess["score"], st["chosen"]["family"], st["chosen"].get("metric")
             )
         else:
             focus, reason, warning = RG.choose_focus(sess["score"], [w["score"] for w in swings])
         pst = load_state()
-        rung = pst.get("range_ladders", {}).get(focus["family"]) if focus else None
+        ladders = pst.setdefault("range_ladders", {})
+        if rt:
+            ladders[rt["family"]] = rt["rung"]
+            save_state(pst)
+        rung = ladders.get(focus["family"]) if focus and not demo else None
+        if coach:
+            rung = coach["rung"]
         plan = RG.build(focus, st["bucket"], rung)
+        if coach:
+            if pst.get("coach") == coach:  # used now, so it stops waiting
+                pst.pop("coach")
+                save_state(pst)
+            RG.coach_pick(plan, P.all_drills()[coach["drill"]], coach["rung"])
         warning = " ".join(x for x in (warning, RG.club_note(focus, st.get("club"))) if x) or None
         if focus:
             fm = next((m for m in sess["score"]["metrics"] if m["key"] == focus["metric"]), None)
@@ -112,6 +137,7 @@ def range_plan(name: str) -> dict | None:
         st.update(
             {
                 "plan": plan,
+                "retest": rt,
                 "progress": [{"hits": 0, "misses": 0, "done": False} for _ in plan["blocks"]],
                 "swing_count": len(swings),
                 "overall": sess["score"]["overall"],
@@ -121,26 +147,39 @@ def range_plan(name: str) -> dict | None:
     return st
 
 
+def retest_of(name: str, sess: dict, club: str | None) -> dict | None:
+    """How the last practiced fault did in this session's opening swings (swing/progress.py), or None."""
+    rows = range_rows(before=name)
+    d = progress.due(rows)
+    now_ = next((m["urgency"] for m in sess["score"]["metrics"] if d and m["key"] == d["metric"]), None)
+    return progress.retest(rows, now_, name, club) if now_ is not None else None
+
+
 @router.post("/api/range")
 async def range_create(
-    clips: List[UploadFile] = File(...), bucket: str = Form("medium"), club: str = Form("driver")
+    clips: List[UploadFile] = File(...),
+    bucket: str = Form("medium"),
+    club: str = Form("driver"),
+    coach: bool = Form(False),
 ) -> dict:
     """Start a range session from 1-2 filmed swings: save the clips and start analyze.py in
-    fast (range) mode. club: what the swings were hit with (range.CLUBS).
+    fast (range) mode. club: what the swings were hit with (range.CLUBS). coach: work on what the
+    golfer's coach assigned (routes/progress.py) instead of the app's pick.
     The app then polls GET /api/range/{name} until the plan is ready."""
     bucket = valid_bucket(bucket)
-    if club not in RG.CLUBS:
-        raise HTTPException(400, "Club must be driver, wood, iron or wedge")
+    valid_club(club)
+    check_videos(clips[:2])
     n = new_session_name()
     await save_clips(n, clips[:2])
-    save_range(n, {"bucket": bucket, "club": club, "created": now(), "plan": None})
-    start_analysis(n)
+    extra = {"coach": load_state().get("coach")} if coach else {}
+    save_range(n, {"bucket": bucket, "club": club, "created": now(), "plan": None, **extra})
+    start_analysis(n, club)
     return {"name": n}
 
 
 @router.post("/api/range/from-swings")
 def range_from_swings(item: dict) -> dict:
-    """item: {swings: [{session, clip}] (1-2), bucket}. Builds a range session from swings that
+    """item: {swings: [{session, clip}] (1-2), bucket, coach?: true}. Builds a range session from swings that
     were already analyzed: no filming, no waiting. Doesn't add a new entry to Progress, since
     these swings are already counted there."""
     bucket = item.get("bucket", "medium")
@@ -148,7 +187,7 @@ def range_from_swings(item: dict) -> dict:
     bucket = valid_bucket(bucket)
     if not picks:
         raise HTTPException(400, "Pick 1 or 2 swings")
-    return reuse_swings(picks, bucket)
+    return reuse_swings(picks, bucket, {"coach": load_state().get("coach")} if item.get("coach") else None)
 
 
 @router.post("/api/range/practice")
@@ -168,6 +207,11 @@ def range_practice(item: dict) -> dict:
     return reuse_swings(picks, bucket, {"chosen": {"family": family, "metric": item.get("metric")}})
 
 
+def club_of(session: str, swing: dict) -> str:
+    """What a saved swing was hit with. Swings from before clubs were saved with them: the session's club."""
+    return swing.get("club") or (range_state(session) or {}).get("club") or "driver"
+
+
 def reuse_swings(picks: list[dict], bucket: str | int, extra: dict | None = None) -> dict:
     """Make a new range session from swings that were already analyzed: copy their results and
     photos, score the median of them, and leave the plan to be built on first read."""
@@ -179,8 +223,11 @@ def reuse_swings(picks: list[dict], bucket: str | int, extra: dict | None = None
         if r is None:
             raise HTTPException(404, f"Swing not found: {pk['session']} / {pk['clip']}")
         docs.append((pk, r))
+    club = club_of(docs[0][0]["session"], docs[0][1])
     n = new_session_name()
     d = sdir(n)
+    if any(is_demo(pk["session"]) for pk in picks):
+        open(os.path.join(d, "demo"), "w").close()  # practice on a demo swing isn't the golfer's own progress
     for sub in ("results", "images"):
         os.makedirs(os.path.join(d, sub), exist_ok=True)
     swings = []
@@ -210,6 +257,7 @@ def reuse_swings(picks: list[dict], bucket: str | int, extra: dict | None = None
             "name": n,
             "analyzed": now(),
             "swing_count": len(docs),
+            "club": club,
             "score": sc,
             "swings": swings,
             "images": rep_doc.get("images"),
@@ -223,7 +271,10 @@ def reuse_swings(picks: list[dict], bucket: str | int, extra: dict | None = None
         open(os.path.join(d, "session.json"), "w"),
         indent=2,
     )
-    save_range(n, {"bucket": bucket, "created": now(), "plan": None, "reused": picks, **(extra or {})})
+    save_range(
+        n,
+        {"bucket": bucket, "club": club, "created": now(), "plan": None, "reused": picks, **(extra or {})},
+    )
     return {"name": n}
 
 
@@ -316,6 +367,7 @@ async def range_check(name: str, clip: UploadFile = File(...)) -> dict:
     focus = (st.get("plan") or {}).get("focus")
     if not focus:
         raise HTTPException(400, "This session has no focus to check")
+    check_videos([clip])
     d = os.path.join(sdir(name), "check")
     os.makedirs(d, exist_ok=True)
     path = os.path.join(d, os.path.basename(clip.filename or "check.mov"))
@@ -344,6 +396,15 @@ async def range_check(name: str, clip: UploadFile = File(...)) -> dict:
     return {"started": True}
 
 
+def last_line(path: str) -> str | None:
+    """The last line of a job's log: what stopped it."""
+    try:
+        with open(path, errors="replace") as f:
+            return next((x.strip() for x in reversed(f.readlines()) if x.strip()), None)
+    except OSError:
+        return None
+
+
 @router.get("/api/range/{name}/check")
 def range_check_status(name: str) -> dict:
     """The check swing result. The first time it is read, the plan adapts: pass -> new targets
@@ -353,7 +414,11 @@ def range_check_status(name: str) -> dict:
     res = read_json(os.path.join(d, "result.json"))
     if res is None:
         failed = job is not None and job.poll() not in (None, 0)
-        return {"running": job is not None and job.poll() is None, "failed": failed}
+        return {
+            "running": job is not None and job.poll() is None,
+            "failed": failed,
+            "error": last_line(os.path.join(d, "run.log")) if failed else None,
+        }
     st = range_plan(name)
     if not os.path.exists(os.path.join(d, "applied.json")):  # apply each check result once
         n_before = len(st["plan"]["blocks"])
@@ -386,7 +451,7 @@ def range_finish(name: str) -> dict:
     st = range_plan(name)
     plan = st.get("plan") or {}
     focus = plan.get("focus")
-    if focus and not st.get("finished"):
+    if focus and not st.get("finished") and not is_demo(name):  # a demo swing teaches the app nothing
         pst = load_state()
         lad = pst.setdefault("range_ladders", {})
         start = plan.get("start_rung", P.start_rung(focus["urgency"]))

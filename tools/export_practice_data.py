@@ -5,7 +5,7 @@
 Writes web/src/engine/practice-data.json, pro-styles.json and pro-3d.json. The in-browser engine
 (web/src/engine/) reads its drills, text and pro data from those files, so the Python files stay the one
 place to edit them. Run this again after changing swing/practice.py, content.py, plan.py, diagrams.py, the
-drills in swing/range.py, or ranges, pro_pose, pro_styles or pro_3d in data/.
+drills in swing/range.py, or ranges, tempo, pro_pose, pro_styles or pro_3d in data/.
 tests/test_export.py fails if the JSON is out of date.
 """
 
@@ -74,6 +74,7 @@ def build_data():
         "joint": PL.JOINT,
         "diagrams": {i: DG.diagram_info(i) for i in drills if DG.diagram_info(i)},
         "ranges": _read("data/ranges.json"),
+        "tempo": _read("data/tempo.json"),
         "pro_pose": {k: v for k, v in _read("data/pro_pose.json").items() if isinstance(v, list)},
     }
 

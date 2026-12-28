@@ -13,20 +13,30 @@ from typing import List
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
-from .common import JOBS, ROOT, SESSIONS, natural, read_json, rescore, safe, sdir
+from swing.video import VIDEO_EXT
+
+from .common import JOBS, ROOT, SESSIONS, is_demo, natural, read_json, rescore, safe, sdir, valid_club
 
 router = APIRouter()
 MAX_CLIPS = 3  # swings added at once; the score is their median
 
 
 def new_session_name() -> str:
-    """Today's next free session name. Every session made in the app is <date>_range<n>, range session or
-    not: "latest" is decided by sorting the names, so they must all count up in the order they were made."""
+    """Today's next free session name, with its folder made. Every session made in the app is
+    <date>_range<n>, range session or not: "latest" is decided by sorting the names, so they must all count
+    up in the order they were made."""
     base = f"{datetime.date.today().isoformat()}_range"
-    n, k = base, 2
-    while os.path.exists(os.path.join(SESSIONS, n)):
-        n, k = f"{base}{k}", k + 1
-    return n
+    os.makedirs(SESSIONS, exist_ok=True)
+    # one past the highest number used today: filling a gap would make a new session sort as an old one
+    ends = [n[len(base) :] for n in os.listdir(SESSIONS) if n.startswith(base)]
+    k = max([int(e or 1) for e in ends if e == "" or e.isdigit()], default=0) + 1
+    while True:
+        n = base if k == 1 else f"{base}{k}"
+        try:
+            os.makedirs(os.path.join(SESSIONS, n))  # takes the name, so two requests can't get the same one
+            return n
+        except FileExistsError:
+            k += 1
 
 
 def clip_names(names: list[str | None]) -> list[str]:
@@ -43,6 +53,13 @@ def clip_names(names: list[str | None]) -> list[str]:
     return out
 
 
+def check_videos(clips: list[UploadFile]) -> None:
+    """Refuse a file the engine can't read, before a session is made for it."""
+    for f in clips:
+        if not (f.filename or "").lower().endswith(VIDEO_EXT):
+            raise HTTPException(400, "This file type can't be read. Use an .mp4 or .mov video.")
+
+
 async def save_clips(name: str, clips: list[UploadFile]) -> None:
     """Write the uploaded videos into the session's clips folder."""
     d = os.path.join(sdir(name), "clips")
@@ -53,8 +70,9 @@ async def save_clips(name: str, clips: list[UploadFile]) -> None:
                 out.write(chunk)
 
 
-def start_analysis(name: str) -> None:
-    """Run analyze.py on a session's clips in the background, in fast mode (impact by sound)."""
+def start_analysis(name: str, club: str = "driver") -> None:
+    """Run analyze.py on a session's clips in the background, in fast mode (impact by sound). club: what the
+    swings were hit with; it stays with them when they are used again."""
     d = sdir(name)
     log = open(os.path.join(d, "run.log"), "w")
     JOBS[name] = subprocess.Popen(
@@ -65,6 +83,8 @@ def start_analysis(name: str) -> None:
             "--no-clap",
             "--no-framing",
             "--fast",
+            "--club",
+            club,
             "--model",
             os.path.join(ROOT, "pose_landmarker_heavy.task"),
         ],
@@ -75,7 +95,8 @@ def start_analysis(name: str) -> None:
 
 
 def status(name: str) -> dict:
-    """Progress of a session's analyze.py job. skipped: swings that couldn't be read, once it is finished."""
+    """Progress of a session's analyze.py job. skipped: how many swings
+    couldn't be read, once it is finished, and why."""
     n = safe(name)
     d = sdir(n)
     text = (
@@ -98,6 +119,7 @@ def status(name: str) -> dict:
         error = "The analysis was stopped before it finished. Add your swings again."
     elif failed:
         error = next((l for l in reversed(lines) if l.strip()), "Analysis stopped unexpectedly")
+    bad = [w["error"] for w in (doc or {}).get("swings", []) if w.get("error")]
     return {
         "running": running,
         "finished": doc is not None and not failed,
@@ -105,7 +127,8 @@ def status(name: str) -> dict:
         "error": error,
         "done": int(m[-1][0]) if m else 0,
         "total": int(m[-1][1]) if m else 0,
-        "skipped": sum(bool(w.get("error")) for w in (doc or {}).get("swings", [])),
+        "skipped": len(bad),
+        "why": "; ".join(sorted(set(bad))) or None,
     }
 
 
@@ -134,6 +157,7 @@ def swings_list() -> dict:
                     "fix_first": ff["label"] if ff else None,
                     "image": (r.get("images") or {}).get("setup"),
                     "reused": bool(r.get("reused_from")),
+                    "demo": is_demo(n),
                 }
             )
     out = [x for x in out if not x["reused"]]  # don't list copies made by earlier reuse
@@ -142,16 +166,20 @@ def swings_list() -> dict:
 
 
 @router.post("/api/swings")
-async def add_swings(clips: List[UploadFile] = File(...), demo: bool = Form(False)) -> dict:
-    """Analyze 1-3 swings without a range session. demo: one of the app's demo swings, not the golfer's own
-    (analyze.py marks its history row, see common.load_history)."""
+async def add_swings(
+    clips: List[UploadFile] = File(...), demo: bool = Form(False), club: str = Form("driver")
+) -> dict:
+    """Analyze 1-3 swings without a range session. club: what they were hit with (range.CLUBS). demo: one of
+    the app's demo swings, not the golfer's own (analyze.py marks its history row, see common.load_history)."""
     if len(clips) > MAX_CLIPS:
         raise HTTPException(400, f"Add up to {MAX_CLIPS} videos at a time")
+    valid_club(club)
+    check_videos(clips)
     name = new_session_name()
     await save_clips(name, clips)
     if demo:
         open(os.path.join(sdir(name), "demo"), "w").close()
-    start_analysis(name)
+    start_analysis(name, club)
     return {"name": name}
 
 

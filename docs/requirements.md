@@ -33,6 +33,12 @@ no alignment sticks, no launch monitor, no coach.
 | R12 | Say how sure each result is, and what to change next time. | test_confidence.py; confidence.test.js |
 | R13 | Check the camera position before the golfer films. | camcheck.test.js |
 | R14 | Let someone try the app with no video of their own, without mixing the demo into their progress. | test_api.py; server.test.js |
+| R15 | Retest the last fault at the start of the next session, and say if the fix held or slipped. | test_progress.py; progress.test.js |
+| R16 | Show the score of each fault worked on over time, filmed swings and swing checks together. | test_progress.py; progress.test.js |
+| R17 | Let a coach see a swing and assign a drill through a link, with no account and no photo or video in the link. | coachlink.test.js; test_progress.py |
+| R18 | Compare tempo with tour players and give tones to swing to, without changing the scores. | test_progress.py; progress.test.js |
+| R19 | Count balls by sound and say the swing thought, with +1 and -1 buttons that always work. | strikes.test.js (made-up sounds only) |
+| R20 | Say what went wrong with a video in words the golfer can act on. | readError.test.js |
 
 ## How well it must do it
 
@@ -42,7 +48,9 @@ no alignment sticks, no launch monitor, no coach.
   pose only around it).
 - **Honest scores.** Measurement noise is subtracted before scoring, a swing style that isn't a fault
   (a pinned-low trail elbow) isn't ranked as one, and the check swing is the real retest.
-- **Private.** Video stays on the golfer's own computer. Nothing is uploaded anywhere else.
+- **Private.** Video stays on the golfer's own computer. Nothing is uploaded anywhere else. The golfer can choose to
+  send a link with scores and a stick figure, or a picture card; the photo is off unless they turn it on. Sound for
+  the ball counter is listened to and never saved.
 - **Survives bad input.** No golfer in frame, no sound, wrong format, a left-hander, portrait video,
   two swings in one clip: each gives a clear message or still works (e2e.py part E and the swing scenarios).
 
@@ -52,6 +60,6 @@ no alignment sticks, no launch monitor, no coach.
 - Club path, face angle and ball flight. These would come from a launch monitor (analyze.py can read a
   Garmin R50 / GSPro CSV next to the clips, but it isn't used for scoring).
 - Club head speed.
-- Logging every ball. The drill's prop gives the feedback; the check swing is the measurement.
+- Logging how each ball went. The counter only counts them. The drill's prop gives the feedback; the check swing is the measurement.
 - Swing plane in the browser version. Finding the club shaft needs the computer version.
 - Working with no internet. The browser version downloads the pose model.

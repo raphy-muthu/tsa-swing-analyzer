@@ -1,6 +1,7 @@
 // Reading your swings: progress while the engine analyzes the clips, then the result.
 import { useEffect, useState } from "react";
 import { Gear } from "../../kit.jsx";
+import { readProblem } from "../../readError.js";
 
 export const STEPS = ["Finding the swing", "Finding address", "Measuring your body", "Comparing with pros"];
 /** gear: the "Get ready" list (range sessions). onEarlier: offers earlier swings when these can't be read. */
@@ -16,6 +17,7 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier, gear = true, aga
     return () => clearInterval(t);
   }, []);
   if (s.failed) {
+    const problem = readProblem(s.error);
     return (
       <>
         <div className="d-scroll" style={{ justifyContent: "space-between" }}>
@@ -39,11 +41,9 @@ export function Reading({ s, local, tabBar, onAgain, onEarlier, gear = true, aga
               !
             </span>
             <h1 className="d-title" style={{ lineHeight: 1.08 }}>
-              {gear ? "Couldn't read your swings" : "Couldn't read the swing"}
+              {problem.title || (gear ? "Couldn't read your swings" : "Couldn't read the swing")}
             </h1>
-            <p className="d-body">
-              Keep your whole body and the club in frame, from before you set up until after your finish.
-            </p>
+            <p className="d-body">{problem.text}</p>
           </div>
           <div className="d-section" style={{ gap: 4 }}>
             <button className="d-btn" onClick={onAgain}>

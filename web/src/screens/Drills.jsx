@@ -18,6 +18,7 @@ import {
 } from "../kit.jsx";
 import Photo from "../photo.jsx";
 import { Icon } from "../icons.jsx";
+import { Mascot } from "../Mascot.jsx";
 
 // Drills tab: Library -> Fault page -> Drill detail.
 
@@ -137,6 +138,14 @@ function Library({ families }) {
           })}
         </div>
       </section>
+      <a className="d-card d-row" href="#/tempo" style={{ minHeight: 72, padding: "0 16px 0 20px" }}>
+        <Mascot pose="stopwatch" size={44} />
+        <span className="txt">
+          <b>Tempo tones</b>
+          <span>Swing to three beats: back, top, hit</span>
+        </span>
+        <Chev />
+      </a>
     </Screen>
   );
 }

@@ -58,7 +58,9 @@ def test_two_swings_run_in_their_own_processes(tmp_path, capfd):
         clips.append(str(tmp_path / name))
         open(clips[-1], "w").write("not a video")
     os.makedirs(tmp_path / "results")
-    a = argparse.Namespace(model="none.task", distance=3.5, stride=None, fast=False, no_3d=True, jobs=2)
+    a = argparse.Namespace(
+        model="none.task", distance=3.5, stride=None, fast=False, no_3d=True, jobs=2, club="driver"
+    )
     results = analyze.analyze_all(clips, str(tmp_path), a, 0.0, {})
     assert [(r["swing_no"], r["clip_base"]) for r in results] == [(1, "one"), (2, "two")]
     assert all("error" in r for r in results)
