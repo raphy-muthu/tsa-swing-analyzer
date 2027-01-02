@@ -2,6 +2,8 @@
 
 import os
 
+import numpy as np
+
 from swing import diagrams
 from tests.conftest import ROOT
 
@@ -23,3 +25,14 @@ def test_every_drawing_has_its_captions():
         info = diagrams.diagram_info(drill)
         assert info["right_caption"] and bool(info["wrong"]) == bool(info["wrong_caption"])
     assert diagrams.diagram_info("no-such-drill") is None
+
+
+def test_an_arrow_is_the_same_on_every_computer():
+    """Mac and Linux differ in the last digit of a coordinate; the arrow's id must not."""
+
+    def arrow(nudge):
+        f = diagrams.Fig(diagrams.F, True)
+        f.arrow(np.array([0.1234567, -1.4]) + nudge, np.array([-0.7, 0.2]) + nudge)
+        return f.over
+
+    assert arrow(0) == arrow(1e-15)

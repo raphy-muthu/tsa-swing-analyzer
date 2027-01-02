@@ -105,7 +105,7 @@ certificate is made by your own computer, so Safari warns once; the camera needs
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest              # 161 unit, API and whole-pipeline tests (add --cov for coverage: 86%)
+python -m pytest              # 162 unit, API and whole-pipeline tests (add --cov for coverage: 86%)
 ruff check . && ruff format --check .    # Python lint and format
 (cd web && npm run lint && npm run format:check && npm test)   # web lint, format, engine tests
 (cd web && npm run test:screens)         # opens every screen, plays a whole session, checks accessibility

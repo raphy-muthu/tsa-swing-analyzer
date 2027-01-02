@@ -256,7 +256,8 @@ class Fig:
         """A curved arrow from a to b (bend sets the curve) with an optional label."""
         c = (a + b) / 2 + np.array([-(b - a)[1], (b - a)[0]]) * bend
         self.pts(a, b, c)
-        mid_id = f"ah{abs(hash((tuple(a), tuple(b)))) % 99999}"
+        # rounded, because the last digits differ between computers and the id must not
+        mid_id = f"ah{abs(hash((*np.round(a, 6).tolist(), *np.round(b, 6).tolist()))) % 99999}"
         self.over.append(
             f'<defs><marker id="{mid_id}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4.5" markerHeight="4.5" '
             f'orient="auto"><path d="M0 0L10 5L0 10z" fill="{color}"/></marker></defs>'
