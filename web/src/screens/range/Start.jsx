@@ -1,10 +1,12 @@
 // Range start: choose how to begin (film now, live camera, or earlier swings) and the bucket size.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api.js";
-import { CLUBS } from "../../engine/range.js";
-import { ErrorCard, Screen, cap, shortDate } from "../../kit.jsx";
+import { ClubPicker } from "../../ClubPicker.jsx";
+import { ErrorCard, Screen, shortDate } from "../../kit.jsx";
 import { Icon } from "../../icons.jsx";
 import SwingCam from "../SwingCam.jsx";
+import { CoachPick } from "./CoachPick.jsx";
+import { RetestNote } from "./Retest.jsx";
 
 export function Start({ tabBar, onStarted, earlierFirst }) {
   const [src, setSrc] = useState(earlierFirst ? "earlier" : "film");
@@ -15,6 +17,8 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
   const [pct, setPct] = useState(null);
   const [error, setError] = useState(null);
   const [live, setLive] = useState(null); // live camera: { clips: [File], error } while open
+  const [prog, setProg] = useState(null); // what to retest, and an assignment from a coach
+  const [useCoach, setUseCoach] = useState(true);
   const pick = useRef(null);
   useEffect(() => {
     api
@@ -24,7 +28,15 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
         setEarlier(s0 ? d.swings.filter((w) => w.session === s0).slice(0, 2) : []);
       })
       .catch(() => setEarlier([]));
+    api
+      .progress()
+      .then((p) => {
+        setProg(p);
+        if (p.retest) setClub(p.retest.club);
+      })
+      .catch(() => {}); // the session works without it
   }, []);
+  const coach = prog?.coach && useCoach;
   const balls = bucket === "other" ? custom : bucket;
 
   const upload = async (files) => {
@@ -34,6 +46,7 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
     files.slice(0, 2).forEach((c) => f.append("clips", c));
     f.append("bucket", String(balls));
     f.append("club", club);
+    if (coach) f.append("coach", "1");
     setPct(0);
     try {
       const r = await api.upload(f, setPct, "/api/range");
@@ -63,6 +76,7 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
       const r = await api.rangeFromSwings(
         earlier.map((w) => ({ session: w.session, clip: w.clip })),
         balls,
+        !!coach,
       );
       onStarted(r.name, null);
     } catch (e) {
@@ -123,6 +137,15 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
         <h1 className="d-title" style={{ letterSpacing: "-0.02em", lineHeight: 1.1 }}>
           Range
         </h1>
+        {prog?.coach && (
+          <CoachPick
+            a={prog.coach}
+            on={useCoach}
+            onChange={setUseCoach}
+            onRemove={() => api.setCoach({}).then(() => setProg({ ...prog, coach: null }))}
+          />
+        )}
+        {src !== "earlier" && !coach && <RetestNote due={prog?.retest} club={club} />}
         <section className="d-section" role="radiogroup" aria-label="Which swings">
           <h3 className="d-eyebrow">SWINGS</h3>
           <input
@@ -216,24 +239,7 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
             {tick(src === "earlier")}
           </button>
         </section>
-        {src !== "earlier" && (
-          <section className="d-section">
-            <h3 className="d-eyebrow">CLUB</h3>
-            <div className="d-chips" role="radiogroup" aria-label="Club you swing">
-              {CLUBS.map((c) => (
-                <button
-                  key={c}
-                  role="radio"
-                  aria-checked={club === c}
-                  className="d-chip choice"
-                  onClick={() => setClub(c)}
-                >
-                  {cap(c)}
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+        {src !== "earlier" && <ClubPicker club={club} onChange={setClub} />}
         <section className="d-section">
           <h3 className="d-eyebrow">BUCKET</h3>
           <div

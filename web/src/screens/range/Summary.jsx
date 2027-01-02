@@ -4,7 +4,7 @@ import { Icon } from "../../icons.jsx";
 import { notYetLine } from "./Result.jsx";
 import { realMinutes } from "./shared.js";
 
-export function Summary({ s }) {
+export function Summary({ s, name }) {
   const { plan, check } = s;
   const f = plan.focus;
   const sum = s.summary || { blocks: [], balls_used: 0 };
@@ -25,6 +25,9 @@ export function Summary({ s }) {
         <div className="d-section" style={{ gap: 4 }}>
           <a className="d-btn" href="#/">
             Done
+          </a>
+          <a className="d-link" href={`#/share/${encodeURIComponent(name)}`}>
+            Share, or ask a coach
           </a>
           {f && (
             <a className="d-link" href={`#/drills/${f.family}?metric=${f.metric}`}>

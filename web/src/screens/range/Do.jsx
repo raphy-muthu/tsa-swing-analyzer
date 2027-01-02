@@ -1,8 +1,11 @@
 // Do: the glance screen used while hitting balls (range mode), plus the same screen opened from the Drills tab.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../api.js";
 import { ErrorCard, Pair, Screen, SkeletonList, twoLines, useFit } from "../../kit.jsx";
 import { Icon } from "../../icons.jsx";
+import { playTempo, savedTempo } from "../../tones.js";
+import { BallCounter } from "./BallCounter.jsx";
+import { useHandsFree } from "./handsfree.js";
 import { dose, rangeTheme } from "./shared.js";
 
 export function useWakeLock() {
@@ -28,12 +31,44 @@ export function useWakeLock() {
   }, []);
 }
 
+/** The tempo tones as a button, at the ratio chosen on the Tempo screen. Null when they aren't offered. */
+function useTones(offered) {
+  const [on, setOn] = useState(false);
+  const stop = useRef(null);
+  const quiet = () => {
+    stop.current?.();
+    stop.current = null;
+    setOn(false);
+  };
+  useEffect(() => {
+    if (!offered) quiet();
+    return () => stop.current?.();
+  }, [offered]);
+  if (!offered) return null;
+  return {
+    "aria-pressed": on,
+    onClick: () => {
+      if (on) return quiet();
+      stop.current = playTempo(savedTempo());
+      setOn(true);
+    },
+  };
+}
+
 export function Do({ d, block, index, count, onClose, onDone, doneLabel = "Done, next block" }) {
   useWakeLock();
   const [theme, setTheme] = useState(rangeTheme);
   const [how, setHow] = useState(false);
   const lines = twoLines(d?.cue || block.goal || block.title);
-  const [fitRef] = useFit([d?.cue, how, theme]);
+  const hf = useHandsFree({
+    id: block.id,
+    balls: block.balls || 0,
+    thought: d?.cue || block.goal || "",
+    onFull: onDone,
+  });
+  const [fitRef] = useFit([d?.cue, how, theme, hf.on, hf.error]);
+  // the tones are for grooving a feel, and would drown out the sound of the ball
+  const tones = useTones(block.kind === "feel" && !hf.on);
   const night = theme === "night";
   const flip = () => {
     const t = night ? "day" : "night";
@@ -117,8 +152,12 @@ export function Do({ d, block, index, count, onClose, onDone, doneLabel = "Done,
           ))}
         </p>
       </div>
+      {block.balls > 0 && <BallCounter hf={hf} balls={block.balls} />}
       <div className="d-dose">
-        <div style={pics ? undefined : { gridColumn: "1 / -1" }}>{dose(block, d) || "–"}</div>
+        {tones && <button {...tones}>{tones["aria-pressed"] ? "Stop tones" : "Tempo tones"}</button>}
+        {!block.balls && (
+          <div style={pics ? undefined : { gridColumn: "1 / -1" }}>{dose(block, d) || "–"}</div>
+        )}
         {pics && (
           <button onClick={() => setHow(!how)} aria-expanded={how}>
             {how ? "Hide steps" : "How to"}

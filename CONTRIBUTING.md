@@ -81,6 +81,9 @@ Three layers. The engine can change without a change to the app.
 | `swing/practice.py` | 6 fault families, 4-rung drill ladders (Hold, Slow, 70%, Full), gear |
 | `swing/content.py` | drill text as the app shows it: steps, cues, costs |
 | `swing/range.py` | bucket → session blocks, check-swing adapt, summary |
+| `swing/progress.py` | the retest (did the last fix hold?) and the trend for each fault |
+| `swing/tempo.py`, `data/tempo.json` | backswing-to-downswing ratio and the tour range |
+| `swing/filelock.py` | one writer at a time for `history.json` |
 | `swing/diagrams.py` | right/wrong drill pictures from the median pro pose |
 | `report.py` | standalone HTML report for one swing (written by analyze.py) |
 | `routes/` | API endpoints; `web/src/api.js` lists every call the app makes |
@@ -88,6 +91,12 @@ Three layers. The engine can change without a change to the app.
 | `web/src/kit.jsx`, `daylight.css` | shared components and styles |
 | `web/src/photo.jsx` | "You vs. a typical pro" photo overlay |
 | `web/src/screens/Analysis.jsx`, `analysis/` | Analysis tab: side by side with a typical pro and why it matters, video replay, 3D view, every measurement |
+| `web/src/screens/Share.jsx`, `card.js`, `sticks.js` | the share card and the coach link |
+| `web/src/screens/Coach.jsx`, `coachlink.js` | the pages behind the two coach links, and what is in a link |
+| `web/src/screens/Tempo.jsx`, `tones.js` | the tempo card and the tempo tones |
+| `web/src/screens/range/handsfree.js`, `engine/strikes.js` | hands-free mode: counts balls by sound, says the swing thought |
+| `web/src/screens/Trends.jsx`, `range/Retest.jsx` | progress for each fault, and the retest cards |
+| `web/src/readError.js` | turns an engine error into words for the golfer |
 | `web/src/screens/About.jsx` | landing page (`#/about`) |
 | `web/src/engine/camcheck.js` | camera position tips before filming |
 | `web/src/rig.js` | 3D stage and stick figure for the Analysis tab's 3D view (three.js) |
@@ -111,6 +120,7 @@ python -m tools.reference.build_ranges           # data/ranges.json
 python -m tools.reference.build_pro3d            # data/pro_3d.json for the 3D view
 python -m tools.reference.build_pro_club         # then the pro's club: data/pro_club.json, and into pro_3d.json
 python -m tools.reference.build_pro_photos       # data/pros/: real pros for Compare. Never commit or publish these
+python -m tools.reference.build_tempo            # data/tempo.json, from the GolfDB labels (no video needed)
 python -m tools.reference.eval_phases            # phase accuracy against GolfDB labels
 ```
 
@@ -126,10 +136,13 @@ python -m tools.reference.eval_phases            # phase accuracy against GolfDB
 | `confidence.js` | `swing/confidence.py` (high, medium or low confidence) |
 | `practice.js` | `swing/practice.py` (ladders, start rung, pass rule) and `content.coach` |
 | `range.js` | `swing/range.py` (focus, session plan, check-swing adapt, summary) |
-| `practice-data.json` | the drills and coaching text, exported from `practice.py`, `content.py` and `range.py` |
+| `progress.js`, `tempo.js` | `swing/progress.py` and `swing/tempo.py` |
+| `strikes.js` | none: listening for balls only happens on the phone |
+| `practice-data.json` | the drills, coaching text and tempo range, exported from `practice.py`, `content.py`, `range.py` and `tempo.py` |
 | `pro-styles.json`, `pro-3d.json` | the pros' swing shapes and the typical pro in 3D, exported from `data/` |
 | `../local/server.js` | the API routes (`routes/*.py`), answered in the browser |
 | `../local/video.js` | `pipeline.analyze_clip` with `fast=True`: pose on each frame, then the phase photos |
+| `../local/queue.js` | one analysis at a time, and a time limit for videos that never load |
 | `../local/store.js` | the `sessions/` folder: IndexedDB in the browser, memory in tests |
 
 `web/src/api.js` sends each call to the Mac server when one answers, and to the browser engine when

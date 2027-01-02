@@ -2391,3 +2391,163 @@
     gap: 96px;
   }
 }
+
+/* ---------------------------------------------------------------- your fixes (Trends.jsx) */
+.d-trend {
+  margin: 0;
+}
+.d-trend svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.d-trend g {
+  cursor: pointer;
+}
+.d-trend g:focus {
+  outline: none;
+}
+.d-trend g:focus-visible circle:last-of-type {
+  stroke: var(--flag);
+}
+.d-trend .num {
+  font-size: 13px;
+  font-weight: 800;
+  fill: var(--ink);
+}
+.d-trend .lbl {
+  font-size: 11px;
+  fill: var(--mute);
+}
+
+/* ---------------------------------------------------------------- tempo (Tempo.jsx) */
+.d-tempo {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--raise2);
+}
+.d-tempo .tour {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--fair);
+}
+.d-tempo .you {
+  position: absolute;
+  top: -5px;
+  width: 8px;
+  height: 24px;
+  margin-left: -4px;
+  border-radius: 4px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--card);
+}
+.d-tones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.d-tones span {
+  display: grid;
+  place-items: center;
+  height: 84px;
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font-size: 24px;
+  font-weight: 800;
+}
+.d-tones .on {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* ---------------------------------------------------------------- ball counter (BallCounter.jsx) */
+.d-count {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.d-count .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.d-count .row > span {
+  font-size: 17px;
+  font-weight: 800;
+}
+.d-count .row b {
+  font-size: 34px;
+}
+.d-count .row button {
+  width: 72px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 2px currentColor;
+  cursor: pointer;
+}
+.d-count .row button:disabled {
+  opacity: 0.3;
+}
+.d-count svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+.d-count .listen {
+  display: flex;
+  gap: 8px;
+}
+.d-count .listen > * {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.d-count .listen [aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.d-count p {
+  font-size: 13px;
+  color: var(--mute);
+}
+
+/* ---------------------------------------------------------------- coach link (Coach.jsx, Share.jsx) */
+.d-note {
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  resize: vertical;
+}
+.d-key {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: middle;
+}

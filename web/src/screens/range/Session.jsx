@@ -13,12 +13,13 @@ import { Result } from "./Result.jsx";
 import { Start } from "./Start.jsx";
 import { Summary } from "./Summary.jsx";
 import { dose } from "./shared.js";
+import { readProblem } from "../../readError.js";
 
 export function Session({ name, local, tabBar, onNew }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [view, setView] = useState("plan"); // plan | learn | do | cam | result | restart
-  const [feel, setFeel] = useState(false);
+  const [feel, setFeel] = useState(false); // the feel question: false | "asked" | "auto"
   const [check, setCheck] = useState({ state: null, res: null, error: null });
   const reload = () =>
     api
@@ -82,7 +83,7 @@ export function Session({ name, local, tabBar, onNew }) {
     return (
       <Reading s={s} local={local} tabBar={tabBar} onAgain={onNew} onEarlier={() => setView("restart")} />
     );
-  if (s.finished) return <Summary s={s} />;
+  if (s.finished) return <Summary s={s} name={name} />;
 
   const { plan, progress } = s;
   const current = progress.findIndex((p) => !p.done);
@@ -139,10 +140,11 @@ export function Session({ name, local, tabBar, onNew }) {
           setView("plan");
           return;
         }
-        if (d.failed || Date.now() - t0 > 180000)
-          throw new Error(
-            "We couldn't read that swing. Keep your whole body and the club in frame, from setup to finish.",
-          );
+        if (d.failed) {
+          const { title, text } = readProblem(d.error);
+          throw new Error(`${title || "We couldn't read that swing"}. ${text}`);
+        }
+        if (Date.now() - t0 > 180000) throw new Error("This is taking too long. Try the swing check again.");
       }
     } catch (e) {
       setCheck({ state: null, res: null, error: e.message });
@@ -173,12 +175,13 @@ export function Session({ name, local, tabBar, onNew }) {
           index={current}
           count={plan.blocks.length}
           onClose={() => setView("plan")}
-          onDone={() => setFeel(true)}
+          onDone={(auto) => setFeel(auto === true ? "auto" : "asked")}
         />
         {feel && (
           <FeelSheet
             done={dose(block, drill) ? `${dose(block, drill)} done` : "Done"}
             next={plan.blocks[current + 1]}
+            auto={feel === "auto"}
             onClose={() => setFeel(false)}
             onNext={finish}
           />

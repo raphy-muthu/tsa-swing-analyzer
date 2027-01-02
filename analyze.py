@@ -25,15 +25,12 @@ import numpy as np
 import report
 from swing import data, pipeline, scoring, style, world
 from swing import plan as planner
+from swing.filelock import locked
 from swing.metrics import compute as compute_metrics  # noqa: F401  (kept for reference)
+from swing.progress import natural
+from swing.video import VIDEO_EXT
 
-VIDEO_EXT = (".mov", ".mp4", ".m4v", ".webm")  # .webm: live camera in desktop Chrome
 R50_KEYS = ("club path", "face", "club speed", "ball speed", "attack", "launch", "spin", "carry")
-
-
-def natural(s):
-    """Sort key that puts clip2 before clip10."""
-    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
 
 
 def read_gspro(path):
@@ -91,6 +88,7 @@ def analyze_one(k, clip, sdir, a, offset, R):
         r = {"clip": clip, "error": "couldn't read this clip"}
     r["swing_no"] = k
     r["clip_base"] = base
+    r["club"] = a.club
     if "error" in r:
         return r
     if not a.no_3d:  # 3D stick figure + the pros who swing like you; optional, never fatal
@@ -190,6 +188,7 @@ def main():
     ap.add_argument("--no-clap", action="store_true")
     ap.add_argument("--no-framing", action="store_true")
     ap.add_argument("--distance", type=float, default=3.5)
+    ap.add_argument("--club", default="driver", help="what the swings were hit with (range.CLUBS)")
     ap.add_argument("--no-3d", action="store_true", help="skip the 3D stick figure")
     ap.add_argument("--jobs", type=int, default=2, help="swings analyzed at the same time (default 2)")
     ap.add_argument(
@@ -205,7 +204,7 @@ def main():
         key=lambda f: natural(os.path.basename(f)),
     )
     if not clips:
-        raise SystemExit(f"no clips in {sdir}/clips")
+        raise SystemExit("no videos to read")
     offset, notes = 0.0, []
     if not a.no_clap:
         clap, clips = clips[0], clips[1:]
@@ -269,26 +268,27 @@ def main():
 
     # progress vs last session
     hist_path = os.path.join(os.path.dirname(sdir), "history.json")
-    hist = json.load(open(hist_path)) if os.path.exists(hist_path) else []
-    hist = [h for h in hist if h["session"] != name]
     demo = os.path.exists(os.path.join(sdir, "demo"))  # one of the app's demo swings (routes/uploads.py)
+    row = {
+        "session": name,
+        "analyzed": datetime.datetime.now().isoformat(timespec="minutes"),
+        "swings": len(ok),
+        "club": a.club,
+        "overall": sc["overall"],
+        "phases": sc["phases"],
+        "urgency": {m["key"]: m["urgency"] for m in sc["metrics"]},
+        "median": med,
+        "match": match,
+        **({"demo": True} if demo else {}),
+    }
+    with locked(hist_path):  # another analysis may be finishing too
+        hist = json.load(open(hist_path)) if os.path.exists(hist_path) else []
+        hist = [h for h in hist if h["session"] != name] + [row]
+        hist.sort(key=lambda h: natural(h["session"]))
+        with open(hist_path, "w") as f:
+            json.dump(hist, f, indent=2)
     before = [h for h in hist if natural(h["session"]) < natural(name) and not h.get("demo")]
     prev = before[-1]["urgency"] if before else None
-    hist.append(
-        {
-            "session": name,
-            "analyzed": datetime.datetime.now().isoformat(timespec="minutes"),
-            "swings": len(ok),
-            "overall": sc["overall"],
-            "phases": sc["phases"],
-            "urgency": {m["key"]: m["urgency"] for m in sc["metrics"]},
-            "median": med,
-            "match": match,
-            **({"demo": True} if demo else {}),
-        }
-    )
-    hist.sort(key=lambda h: natural(h["session"]))
-    json.dump(hist, open(hist_path, "w"), indent=2)
     if before:
         notes.append(f"Grey numbers compare with {before[-1]['session']}.")
 
@@ -296,6 +296,7 @@ def main():
         "name": name,
         "analyzed": datetime.datetime.now().isoformat(timespec="minutes"),
         "swing_count": len(ok),
+        "club": a.club,
         "score": sc,
         "plan": planner.build_plan(sc),
         "r50": r50,

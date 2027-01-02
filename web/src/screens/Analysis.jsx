@@ -10,6 +10,7 @@ import { MOMENTS, gapText, momentOf, showRange, showValue } from "./analysis/mom
 import Swing3D from "./analysis/Swing3D.jsx";
 import SwingVideo from "./analysis/SwingVideo.jsx";
 import { DemoLink } from "./Progress.jsx";
+import { TempoCard } from "./Tempo.jsx";
 import { SideBySide } from "../photo.jsx";
 
 const LIST_TITLE = { setup: "AT SETUP", top: "AT THE TOP", impact: "AT IMPACT" };
@@ -203,6 +204,10 @@ function Swing({ swing, from, swings, metric0, view0 }) {
           compare.
         </p>
       </section>
+      <TempoCard swing={swing} />
+      <a className="d-btn outline" href={`#/share/${encodeURIComponent(from.session)}`}>
+        Share or ask a coach
+      </a>
     </Screen>
   );
 }

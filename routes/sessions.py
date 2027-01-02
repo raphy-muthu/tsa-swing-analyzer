@@ -14,6 +14,8 @@ from .common import (
     ROOT,
     SESSIONS,
     find_3d,
+    is_demo,
+    latest_session,
     load_history,
     load_ranges,
     natural,
@@ -43,12 +45,10 @@ def overview() -> dict:
             sc = score_history(h)
             h["overall"], h["phases"] = sc["overall"], sc["phases"]
             h["urgency"] = {m["key"]: m["urgency"] for m in sc["metrics"]}
-    latest = None
-    if hist:
-        latest = rescore(read_json(os.path.join(sdir(hist[-1]["session"]), "session.json")))
-        if latest:
-            latest["has_3d"] = bool(find_3d(latest["name"], latest))
-            latest["confidence"] = session_confidence(latest["name"], latest)
+    latest = latest_session()
+    if latest:
+        latest["has_3d"] = bool(find_3d(latest["name"], latest))
+        latest["confidence"] = session_confidence(latest["name"], latest)
     return {
         "api_version": API_VERSION,
         "history": hist,
@@ -65,10 +65,11 @@ def history() -> dict:
     sessions (with their swing check, if any). Range sessions built from reused swings aren't
     in history.json, so they only show up here as range sessions."""
     hist = {h["session"]: h for h in load_history()}
+    own = any(not h.get("demo") for h in hist.values())
     out = []
     for n in os.listdir(SESSIONS):
         d = os.path.join(SESSIONS, n)
-        if not os.path.isdir(d):
+        if not os.path.isdir(d) or (own and is_demo(n)):  # practice on a demo swing leaves with the demo
             continue
         rg = read_json(os.path.join(d, "range.json"))
         if rg is not None:
@@ -82,6 +83,7 @@ def history() -> dict:
                     "date": n[:10],
                     "overall": rg.get("overall"),
                     "swings": rg.get("swing_count"),
+                    "demo": is_demo(n),
                     "finished": bool(rg.get("finished")),
                     "check": {
                         "start": chk.get("start_urgency"),

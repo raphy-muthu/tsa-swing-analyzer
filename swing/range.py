@@ -336,6 +336,16 @@ def build(focus: dict | None, bucket: str | int, ladder_rung: int | None = None)
     )
 
 
+def coach_pick(plan: dict, drill: dict, rung: int) -> None:
+    """Put the drill a coach assigned first in the plan: in the block at its level, else in the ball drill."""
+    drills = [b for b in plan["blocks"] if b["kind"] in ("hold", "drill")]
+    b = next((b for b in drills if b["rung"] == rung), drills[-1])
+    b["steps"] = [drill] + [d for d in b["steps"] if d["id"] != drill["id"]]
+    b["note"] = "Your coach picked this drill."
+    if b["kind"] == "drill":
+        b["title"] = drill["name"]
+
+
 def _ids(plan):
     """Give every block a stable id (kind-position) the app uses to save progress per block."""
     for i, b in enumerate(plan["blocks"]):

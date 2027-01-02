@@ -238,6 +238,74 @@ dump(
     },
 )
 
+# ---- retests and trends (swing/progress.py): invented practice histories, with skipped checks, sessions with
+# no fault, other clubs, and sessions built from earlier swings
+from swing import progress as PG  # noqa: E402
+from swing import tempo as TP  # noqa: E402
+
+rngp = np.random.default_rng(23)
+histories = []
+for _ in range(60):
+    rows, films = [], []
+    for i in range(int(rngp.integers(0, 7))):
+        name = f"2026-12-{10 + i // 2}_range" + ("2" if i % 2 else "")
+        mk = ["hip_bend", "early_extension", "hand_reach"][int(rngp.integers(0, 3))]
+        u = {k: int(rngp.integers(1, 11)) for k in ("hip_bend", "early_extension", "hand_reach")}
+        if rngp.random() < 0.8:
+            films.append({"session": name, "urgency": u})
+        club = [None, "driver", "iron"][int(rngp.integers(0, 3))]
+        rt = PG.retest(rows, u[mk], name, club)
+        cu = int(rngp.integers(1, 11))
+        rows.append(
+            {
+                "session": name,
+                "focus": {
+                    "metric": mk,
+                    "label": RG.label(mk),
+                    "family": P.FAMILY_OF[mk],
+                    "urgency": u[mk],
+                }
+                if rngp.random() < 0.85
+                else None,
+                "start_rung": [None, 1, 2, 3, 4][int(rngp.integers(0, 5))],
+                "club": club,
+                "drills": [["Towel drill"], [], ["Post up", "Towel drill"]][int(rngp.integers(0, 3))],
+                "check": {"urgency": cu, "value": 0.1, "passed": cu <= 3} if rngp.random() < 0.6 else None,
+                "retest": rt,
+            }
+        )
+    nu, nc = int(rngp.integers(1, 11)), ["driver", "iron"][int(rngp.integers(0, 2))]
+    histories.append(
+        {
+            "rows": rows,
+            "swings": films,
+            "due": PG.due(rows),
+            "next": [nu, nc, PG.retest(rows, nu, "2026-12-20_range", nc)],
+            "trends": PG.trends(films, rows),
+        }
+    )
+picks = []
+for f in foci[1:12]:
+    for r in (1, 2, 4):
+        plan = RG.build(f, "small", None)
+        RG.coach_pick(plan, P.all_drills()["setup-reps"], r)
+        picks.append({"focus": f, "rung": r, "plan": compact(plan)})
+events = [
+    {"takeaway": 100, "top": 1000, "impact": 1300},
+    {"takeaway": 3133.2, "top": 3767, "impact": 4017},
+    {"takeaway": 100, "top": 100, "impact": 90},
+    {"top": 100, "impact": 90},
+]
+dump(
+    "progress.json",
+    {
+        "note": "swing/progress.py, tempo.py and range.coach_pick outputs for the JS ports.",
+        "histories": histories,
+        "coach_picks": picks,
+        "tempo": [[e, TP.ratio(e)] for e in events],
+    },
+)
+
 # ---- the confidence label (swing/confidence.py): the median pro's setup filmed from every angle
 from swing import confidence as CF  # noqa: E402
 

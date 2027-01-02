@@ -141,6 +141,34 @@ nothing to measure.
 The range session asks for the club and adds a warning when a setup fault was filmed with another club. There are no
 tour ranges for other clubs.
 
+## Learning that lasts
+
+**The next session starts with a retest.** A fix that works during practice is often gone a week later, so the opening
+swings of each session measure the last fault again, before any drill. "Held" means the score is 3 or lower, or at least 2
+better than when the work started. Held: the app moves on and that fault's ladder goes up a level. Slipped after a
+passed check: that fault is the focus again. Setup faults are only retested with the same club, because setup changes with the club.
+
+**The trend says "while", not "because".** The progress line shows the score and the drills practiced in that time. One
+golfer's scores can't prove which drill did it.
+
+**A passed swing check counts as progress.** The check swing is the newest measurement of the fault, so Progress
+uses it. Before, the score went back to the opening swing's.
+
+**A coach needs only a link.** The scores, three stick figures and the drills done are packed into the link itself, so
+there is no server, account or upload. The coach's drill and note come back the same way. The part of the address
+after # is not sent to the web server. Anyone with the link can open it, and the app says so. Everything in a link is
+checked when it is opened, and a note is shown as plain text.
+
+## Tempo and sound
+
+**Tempo is a guide, not a score.** The tour ratio comes from the frames people labelled in GolfDB (middle 3.4 to 1,
+most between 2.9 and 4.4). The app finds the start of the swing in its own way, a little later than those labels, so the
+two can't be compared exactly. The app only says something when a swing is well outside the range.
+
+**The ball counter is a helper.** It listens for a short, sharp, loud click. Other golfers' shots sound the same, so it starts
+on "near only" and the +1 and -1 buttons are always there. It pauses while the app talks. It was tested with
+made-up sounds, not yet at a range.
+
 ## The app
 
 **Demo swings go through the real analysis.** A demo is a video that the app reads like any other, not a saved

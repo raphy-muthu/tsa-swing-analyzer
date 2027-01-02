@@ -120,6 +120,16 @@ export const api = {
     () => get("/api/overview"),
     (S) => S.overview(),
   ),
+  /** {faults, retest, coach}: each fault's trend, what the next session retests, a waiting assignment. */
+  progress: call(
+    () => get("/api/progress"),
+    (S) => S.progress(),
+  ),
+  /** Save a coach's assignment for the next range session; {} removes it. */
+  setCoach: call(
+    (item) => post("/api/coach", item),
+    (S, item) => S.setCoach(item),
+  ),
   history: call(
     () => get("/api/history"),
     (S) => S.history(),
@@ -199,8 +209,8 @@ export const api = {
     (S, family, metric, bucket) => S.rangePractice({ family, metric, bucket }),
   ),
   rangeFromSwings: call(
-    (swings, bucket) => post("/api/range/from-swings", { swings, bucket }),
-    (S, swings, bucket) => S.rangeFromSwings({ swings, bucket }),
+    (swings, bucket, coach) => post("/api/range/from-swings", { swings, bucket, coach }),
+    (S, swings, bucket, coach) => S.rangeFromSwings({ swings, bucket, coach }),
   ),
   range: withPhotos(
     (name) => get(`/api/range/${enc(name)}`),
@@ -228,8 +238,8 @@ export const api = {
   modelUrl: (file) => modelUrl(file, mode !== "browser"),
 
   /**
-   * Send videos: path "/api/range" (form: clips, bucket, club) starts a range session,
-   * "/api/swings" (form: clips, demo) analyzes swings on their own, and
+   * Send videos: path "/api/range" (form: clips, bucket, club, coach) starts a range session,
+   * "/api/swings" (form: clips, club, demo) analyzes swings on their own, and
    * "/api/range/<name>/check" (form: clip) scores its check swing. In the browser nothing is
    * uploaded: the videos are read right here, so progress jumps straight to 100%.
    */
@@ -242,8 +252,13 @@ export const api = {
           form.getAll("clips"),
           form.get("bucket") || "medium",
           form.get("club") || "driver",
+          form.has("coach"),
         );
-      if (path === "/api/swings") return S.addSwings(form.getAll("clips"), form.has("demo"));
+      if (path === "/api/swings")
+        return S.addSwings(form.getAll("clips"), {
+          club: form.get("club") || "driver",
+          demo: form.has("demo"),
+        });
       const m = path.match(/^\/api\/range\/([^/]+)\/check$/);
       if (m) return S.rangeCheck(decodeURIComponent(m[1]), form.get("clip"));
       throw new HttpError(404, "The browser engine can't do this yet.");

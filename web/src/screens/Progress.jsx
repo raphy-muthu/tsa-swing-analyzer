@@ -17,12 +17,16 @@ import { Icon } from "../icons.jsx";
 import { Mascot } from "../Mascot.jsx";
 import { useDemos } from "../demo.js";
 import * as tour from "../tour.js";
+import { Trends } from "./Trends.jsx";
 
 export const PHASE_NAMES = { setup: "Setup", top: "Top", impact: "Impact" };
 
 export default function Progress() {
-  const ov = useLoad(() => Promise.all([api.overview(), api.history()]), []);
-  const [data, hist] = ov.data || [];
+  const ov = useLoad(
+    () => Promise.all([api.overview(), api.history(), api.progress().catch(() => null)]),
+    [],
+  );
+  const [data, hist, prog] = ov.data || [];
   const empty = data && !data.history.length && !hist?.sessions?.length;
 
   const demo = hist?.sessions?.[0]?.demo; // no swing of their own yet
@@ -122,9 +126,15 @@ export default function Progress() {
       </section>
       {L && (
         <section className="d-section">
-          <h3 className="d-h24" style={{ margin: "0 4px" }}>
-            Swing positions
-          </h3>
+          <div style={{ margin: "0 4px" }}>
+            <h3 className="d-h24">Swing positions</h3>
+            {L.checked && (
+              <p className="d-fine">
+                With your swing check from {shortDate(L.checked.session)}: {L.checked.label.toLowerCase()}{" "}
+                {L.checked.start} → {L.checked.now}
+              </p>
+            )}
+          </div>
           <div className="d-tiles3" data-tour="score">
             {["setup", "top", "impact"].map((ph) => (
               <a key={ph} className="d-tile" href={`#/s/${encodeURIComponent(L.name)}?phase=${ph}`}>
@@ -135,6 +145,7 @@ export default function Progress() {
           </div>
         </section>
       )}
+      <Trends faults={prog?.faults} />
       <div className="d-section">
         <a
           className="d-card d-row"

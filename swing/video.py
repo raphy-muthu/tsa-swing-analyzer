@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 SPEED_OF_SOUND = 343.0  # m/s
+VIDEO_EXT = (".mov", ".mp4", ".m4v", ".webm")  # .webm: live camera in desktop Chrome
 
 
 def fill_skipped(rows: list[np.ndarray | None]) -> np.ndarray:

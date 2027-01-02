@@ -28,9 +28,11 @@ from swing import content as CT  # noqa: E402
 from swing import diagrams as DG  # noqa: E402
 from swing import plan as planner  # noqa: E402
 from swing import practice as P  # noqa: E402
+from swing import range as RG  # noqa: E402
+from swing.progress import DAY, natural  # noqa: E402
 from swing.scoring import METRICS, load_ranges  # noqa: E402,F401  (METRICS re-exported for the routes)
 
-API_VERSION = 21  # bump when the API's response shapes change; must match web/src/App.jsx
+API_VERSION = 22  # bump when the API's response shapes change; must match web/src/App.jsx
 JOBS = {}  # session name -> running analyze.py process
 PRACTICE = os.path.join(SESSIONS, "practice.json")
 MEDIA = os.path.join(ROOT, "media")  # drill demo images/videos: media/<drill id>.<ext>
@@ -112,11 +114,6 @@ def read_json(path: str, default: Any = None) -> Any:
         return default
 
 
-def natural(s: str) -> list[int | str]:
-    """Sort key that puts range2 before range10."""
-    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
-
-
 def now() -> str:
     """Current local time, to the minute, as an ISO string."""
     return datetime.datetime.now().isoformat(timespec="minutes")
@@ -139,10 +136,77 @@ def load_history() -> list[dict]:
     return [h for h in hist if not h.get("demo")] or hist
 
 
+def is_demo(name: str) -> bool:
+    """Is this session one of the app's demo swings, or practice built on one?"""
+    return os.path.exists(os.path.join(sdir(name), "demo"))
+
+
+def valid_club(club: str) -> str:
+    """The club, if the app knows it."""
+    if club not in RG.CLUBS:
+        raise HTTPException(400, "Club must be driver, wood, iron or wedge")
+    return club
+
+
+def range_rows(before: str | None = None) -> list[dict]:
+    """The golfer's practiced range sessions, oldest first, as swing/progress.py reads them. A session counts
+    once a block is done. before: only sessions older than this one. Demo swings never count."""
+    out = []
+    for n in sorted((x for x in os.listdir(SESSIONS) if DAY.match(x) and "_range" in x), key=natural):
+        if before and natural(n) >= natural(before):
+            break
+        st = read_json(os.path.join(SESSIONS, n, "range.json"))
+        if not st or not st.get("plan") or is_demo(n) or not any(p["done"] for p in st["progress"]):
+            continue
+        plan, check = st["plan"], st.get("check")
+        out.append(
+            {
+                "session": n,
+                "focus": plan.get("focus"),
+                "start_rung": plan.get("start_rung"),
+                "club": st.get("club"),
+                "drills": [
+                    b["steps"][0]["name"]
+                    for b, p in zip(plan["blocks"], st["progress"])
+                    if p["done"] and b["kind"] in ("hold", "drill", "feel") and b["steps"]
+                ],
+                "check": {k: check.get(k) for k in ("urgency", "value", "passed")} if check else None,
+                "retest": st.get("retest"),
+            }
+        )
+    return out
+
+
+def add_checks(doc: dict | None) -> dict | None:
+    """Put the swing checks filmed since this session into its scores, so the app doesn't ask for a fix the
+    golfer has just made. Only the measurement that was checked changes. doc["checked"]: the newest one."""
+    if not doc:
+        return doc
+    done = [r for r in range_rows() if r["check"] and natural(r["session"]) >= natural(doc["name"])]
+    if not done:
+        return doc
+    values = {r["focus"]["metric"]: r["check"]["value"] for r in done}
+    for m in doc["score"]["metrics"]:
+        m["value"] = values.get(m["key"], m["value"])
+    r = done[-1]
+    f = r["focus"]
+    doc["checked"] = {
+        "session": r["session"],
+        "metric": f["metric"],
+        "label": f["label"],
+        "start": f["urgency"],
+        "now": r["check"]["urgency"],
+        "passed": r["check"]["passed"],
+    }
+    return rescore(doc)
+
+
 def latest_session() -> dict | None:
-    """The most recently analyzed session, scored, or None before the first one."""
+    """The most recently analyzed session, scored with the swing checks since, or None before the first one."""
     hist = load_history()
-    return rescore(read_json(os.path.join(sdir(hist[-1]["session"]), "session.json"))) if hist else None
+    if not hist:
+        return None
+    return add_checks(rescore(read_json(os.path.join(sdir(hist[-1]["session"]), "session.json"))))
 
 
 def find_3d(name: str, s: dict | None = None) -> str | None:

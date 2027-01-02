@@ -5,6 +5,8 @@ import { api } from "../api.js";
 import { Back, Chev, ErrorCard, Screen, plural } from "../kit.jsx";
 import { Icon } from "../icons.jsx";
 import { demoFile, demoSwings, useDemos } from "../demo.js";
+import { ClubPicker } from "../ClubPicker.jsx";
+import { readProblem } from "../readError.js";
 import SwingCam from "./SwingCam.jsx";
 import { Reading } from "./range/Reading.jsx";
 
@@ -31,6 +33,7 @@ function Choose({ onStarted, startDemo }) {
   const [camera, setCamera] = useState(false);
   const [pct, setPct] = useState(null); // upload progress 0..1, null = not uploading
   const [error, setError] = useState(null);
+  const [club, setClub] = useState("driver"); // the pros all hit driver, so setup scores need to know
   const pick = useRef(null);
   const sending = pct != null;
 
@@ -44,6 +47,7 @@ function Choose({ onStarted, startDemo }) {
     const f = new FormData();
     files.forEach((c) => f.append("clips", c, c.name || "swing.mp4"));
     if (demo) f.append("demo", "1");
+    else f.append("club", club);
     try {
       const r = await api.upload(f, setPct, "/api/swings");
       onStarted(r.name, files[0]);
@@ -86,6 +90,7 @@ function Choose({ onStarted, startDemo }) {
         <h1 className="d-title">Add a swing</h1>
         <span className="d-sub">See the analysis without a range session</span>
       </div>
+      <ClubPicker club={club} onChange={setClub} disabled={sending} />
       <section className="d-section">
         <input
           ref={pick}
@@ -194,10 +199,7 @@ function Progress({ name, local }) {
     return (
       <Screen className="narrow">
         <h1 className="d-title">{plural(s.skipped, "swing")} couldn't be read</h1>
-        <p className="d-body">
-          Keep the whole body and the club in frame, from before setup until after the finish. The rest is
-          ready.
-        </p>
+        <p className="d-body">{readProblem(s.why).text} The rest is ready.</p>
         <a className="d-btn" href={result}>
           See the analysis
         </a>

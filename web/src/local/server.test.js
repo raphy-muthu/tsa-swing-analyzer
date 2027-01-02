@@ -259,7 +259,7 @@ test("the club goes with a range session, and an unknown one is refused", async 
 });
 
 test("a demo swing shows until the golfer adds their own, then leaves their progress", async () => {
-  const { name: demo } = await S.addSwings([clip("demo.mp4")], true);
+  const { name: demo } = await S.addSwings([clip("demo.mp4")], { demo: true });
   await S.idle();
   assert.equal((await S.overview()).latest.name, demo);
   assert.equal((await S.history()).sessions[0].demo, true);
@@ -272,4 +272,163 @@ test("a demo swing shows until the golfer adds their own, then leaves their prog
   );
   assert.equal((await S.session(own)).previous, null); // not compared with someone else's swing
   assert.equal((await S.swing(demo, "demo")).clip_base, "demo"); // still there to open
+});
+
+/** A server whose next swing's chest-over-toes score can be set, on a day that can move. */
+function scripted() {
+  let bad = true;
+  let date = day;
+  let running = 0,
+    most = 0;
+  const server = createLocalServer({
+    store: memoryStore(),
+    clock: () => date,
+    analyze: async (file) => {
+      most = Math.max(most, ++running);
+      await new Promise((r) => setTimeout(r, 2));
+      running--;
+      const r = await fakeAnalyze(file);
+      const key = SW.score.fix_first;
+      if (!bad) r.metrics = { ...r.metrics, [key]: RANGES[key].p50 };
+      return r;
+    },
+  });
+  return {
+    S: server,
+    good: () => (bad = false),
+    slip: () => (bad = true),
+    nextDay: () => (date = new Date(date.getTime() + 86400000)),
+    most: () => most,
+  };
+}
+
+/** Film, do the first ball block, film the check swing, finish. */
+async function practice(server, { club = "driver", check = true, coach = false } = {}) {
+  const { name } = await server.rangeCreate([clip()], "small", club, coach);
+  await server.idle();
+  const r = await server.range(name);
+  await server.rangeProgress(name, { block: 1, done: true });
+  return {
+    name,
+    r,
+    finish: async () => {
+      if (check) {
+        await server.rangeCheck(name, clip("check.mov"));
+        await server.idle();
+        await server.rangeCheckStatus(name);
+      }
+      return server.rangeFinish(name);
+    },
+  };
+}
+
+test("a passed swing check reaches Progress, Drills and the history", async () => {
+  const x = scripted();
+  const key = SW.score.fix_first;
+  const p = await practice(x.S);
+  assert.equal((await x.S.overview()).latest.score.fix_first.key, key);
+  x.good();
+  await p.finish();
+  const { latest } = await x.S.overview();
+  assert.equal(latest.checked.passed, true);
+  assert.equal(latest.score.metrics.find((m) => m.key === key).urgency, 1);
+  assert.notEqual(latest.score.fix_first?.key, key);
+  const { faults, retest } = await x.S.progress();
+  assert.deepEqual([faults[0].metric, faults[0].now, retest.metric], [key, 1, key]);
+  assert.deepEqual(
+    faults[0].points.map((q) => q.kind),
+    ["swing", "check"],
+  );
+});
+
+test("the next session retests the last fault: held moves on, slipped goes back to it", async () => {
+  const x = scripted();
+  const first = await practice(x.S);
+  assert.equal(first.r.retest, null);
+  x.good();
+  await first.finish();
+  x.nextDay();
+  const second = await practice(x.S);
+  assert.deepEqual(
+    [second.r.retest.held, second.r.retest.streak, second.r.retest.days, second.r.retest.now],
+    [true, 1, 1, 1],
+  );
+  assert.notEqual(second.r.plan.focus?.metric, SW.score.fix_first);
+
+  const y = scripted();
+  await (await practice(y.S)).finish(); // the check didn't pass either
+  y.nextDay();
+  const again = await practice(y.S);
+  assert.deepEqual([again.r.retest.held, again.r.retest.streak, again.r.plan.reason], [false, 0, "retest"]);
+  assert.equal(again.r.plan.focus.metric, SW.score.fix_first);
+});
+
+test("the club stays with a swing when it is used again", async () => {
+  const { name } = await S.addSwings([clip("a.mov")], { club: "iron" });
+  await S.idle();
+  const r = await S.range(
+    (await S.rangeFromSwings({ swings: [{ session: name, clip: "a" }], bucket: "small" })).name,
+  );
+  assert.equal(r.club, "iron");
+  const address = await S.range((await S.rangePractice({ family: "address", bucket: "small" })).name);
+  assert.match(address.plan.focus.warning, /With an iron/);
+  await assert.rejects(S.addSwings([clip()], { club: "putter" }), (e) => e.status === 400);
+});
+
+test("practicing on a demo swing leaves no trace in the golfer's own progress", async () => {
+  await S.addSwings([clip("demo.mp4")], { demo: true });
+  await S.idle();
+  const { name } = await S.rangePractice({ family: "address", bucket: "small" });
+  await S.range(name);
+  await S.rangeProgress(name, { block: 1, done: true });
+  await S.rangeFinish(name);
+  assert.equal((await S.history()).sessions.find((s) => s.session === name).demo, true);
+  assert.deepEqual((await S.store.get("kv", "practice"))?.range_ladders ?? {}, {});
+  assert.deepEqual((await S.progress()).faults, []);
+  await S.addSwings([clip()]);
+  await S.idle();
+  assert.equal((await S.history()).sessions.length, 1); // the demo and its practice are both gone
+  assert.deepEqual(
+    (await S.swings()).swings.map((s) => s.demo),
+    [false, true],
+  );
+});
+
+test("two analyses started together take turns and get their own names and history rows", async () => {
+  const x = scripted();
+  const [a, b] = await Promise.all([x.S.addSwings([clip(), clip()]), x.S.addSwings([clip()])]);
+  assert.notEqual(a.name, b.name);
+  await x.S.idle();
+  assert.equal(x.most(), 1);
+  assert.equal((await x.S.overview()).history.length, 2);
+});
+
+test("a coach's assignment waits, is used once when chosen, and a bad one is refused", async () => {
+  const item = { metric: "early_extension", drill: "setup-reps", rung: 2, note: "Slow!", date: "2026-12-27" };
+  for (const bad of [
+    { ...item, metric: "constructor" },
+    { ...item, drill: "nope" },
+    { ...item, rung: 9 },
+    { ...item, note: "x".repeat(281) },
+    { ...item, date: "today" },
+  ])
+    await assert.rejects(S.setCoach(bad), (e) => e.status === 400);
+  await S.setCoach({ ...item, extra: "ignored" });
+  assert.equal((await S.progress()).coach.extra, undefined);
+  const own = await practice(S, { check: false });
+  assert.notEqual(own.r.plan.reason, "coach");
+  assert.ok((await S.progress()).coach, "still waiting: the golfer chose the app's pick");
+  const { r } = await practice(S, { check: false, coach: true });
+  assert.deepEqual([r.plan.reason, r.plan.focus.metric], ["coach", "early_extension"]);
+  assert.equal(r.plan.blocks.find((b) => b.kind === "drill").steps[0].id, "setup-reps");
+  assert.equal((await S.progress()).coach, null);
+  await S.setCoach(item);
+  assert.equal((await S.setCoach({})).coach, null);
+});
+
+test("a failed first video doesn't give its name to a later session", async () => {
+  await film([clip("broken.mov")]);
+  await film();
+  const last = await film();
+  assert.equal((await S.overview()).latest.name, last);
 });
