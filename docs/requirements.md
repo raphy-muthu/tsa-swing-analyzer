@@ -39,6 +39,8 @@ no alignment sticks, no launch monitor, no coach.
 | R18 | Compare tempo with tour players and give tones to swing to, without changing the scores. | test_progress.py; progress.test.js |
 | R19 | Count balls by sound and say the swing thought, with +1 and -1 buttons that always work. | strikes.test.js (made-up sounds only) |
 | R20 | Say what went wrong with a video in words the golfer can act on. | readError.test.js |
+| R21 | Work with a screen reader and a keyboard on every screen. | screens.test.jsx (axe rules); contrast checked in a browser |
+| R22 | Open quickly on a phone: download the 3D view and the less used screens only when they are opened. | screens.test.jsx; build size |
 
 ## How well it must do it
 

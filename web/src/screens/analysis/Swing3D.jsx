@@ -1,3 +1,6 @@
+// The 3D view on the Analysis tab: your swing (3D stick figure from the engine, swing/world.py) against a
+// tour pro rebuilt in your body size, with the joints of the picked measurement coloured by how far they
+// are from the pro. It shows the fault; it doesn't score it. Scores still come from the 2D measurements.
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { api } from "../../api.js";
@@ -17,10 +20,6 @@ import {
 } from "../../rig.js";
 import { FOCUS } from "./moments.js";
 import { SPEEDS, Transport } from "./Transport.jsx";
-
-// The 3D view on the Analysis tab: your swing (3D stick figure from the engine, swing/world.py) against a
-// tour pro rebuilt in your body size, with the joints of the picked measurement coloured by how far they
-// are from the pro. It shows the fault; it doesn't score it. Scores still come from the 2D measurements.
 
 const TONE = { good: "close", warn: "off", bad: "far off" };
 const SHOWN_VIEWS = ["behind", "face", "above"];
@@ -91,7 +90,7 @@ export default function Swing3D({ swing, from, metric, target, onMoment }) {
       )}
       {sw && have.length > 0 && (
         <section className="d-section g8">
-          <h3 className="d-eyebrow">COMPARE WITH</h3>
+          <h2 className="d-eyebrow">COMPARE WITH</h2>
           <div className="d-chips" role="radiogroup" aria-label="Compare with">
             {[
               ...have.map((p) => [p.id, `${p.player}${p.id === pros[0].id ? " · closest" : ""}`]),

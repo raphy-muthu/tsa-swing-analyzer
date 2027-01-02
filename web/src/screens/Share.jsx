@@ -43,6 +43,7 @@ export function cardOf(s, r) {
   };
 }
 
+/** The share screen of one session: the picture, and the link for a coach. */
 export default function Share({ name }) {
   const r = useLoad(() => Promise.all([api.session(name), api.range(name).catch(() => null)]), [name]);
   const head = (

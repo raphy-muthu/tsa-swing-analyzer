@@ -13,7 +13,7 @@
   --line: oklch(0.88 0.006 95);
   --acc: oklch(0.17 0 0);
   --good: oklch(0.52 0.15 150);
-  --warn: oklch(0.6 0.15 62);
+  --warn: oklch(0.56 0.14 62);
   --bad: oklch(0.55 0.21 27);
   --fair: oklch(0.8 0.08 152);
   --rough: oklch(0.92 0.025 150);

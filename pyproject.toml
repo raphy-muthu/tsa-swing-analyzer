@@ -29,3 +29,10 @@ max-line-length = 120
 "swing/content.py" = ["E501"]
 "swing/diagrams.py" = ["E501"]
 "report.py" = ["E501"]
+
+# python -m pytest --cov  (CI runs it too, and fails below 70%)
+[tool.coverage.run]
+source = ["swing", "routes", "analyze", "checkin", "report", "server"]
+
+[tool.coverage.report]
+fail_under = 70

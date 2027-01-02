@@ -8,6 +8,7 @@ import SwingCam from "../SwingCam.jsx";
 import { CoachPick } from "./CoachPick.jsx";
 import { RetestNote } from "./Retest.jsx";
 
+/** The start screen. onStarted(name, url) when a session exists; earlierFirst: picks earlier swings. */
 export function Start({ tabBar, onStarted, earlierFirst }) {
   const [src, setSrc] = useState(earlierFirst ? "earlier" : "film");
   const [bucket, setBucket] = useState(70);
@@ -146,8 +147,8 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
           />
         )}
         {src !== "earlier" && !coach && <RetestNote due={prog?.retest} club={club} />}
-        <section className="d-section" role="radiogroup" aria-label="Which swings">
-          <h3 className="d-eyebrow">SWINGS</h3>
+        <div className="d-section" role="radiogroup" aria-label="Which swings">
+          <h2 className="d-eyebrow">SWINGS</h2>
           <input
             ref={pick}
             type="file"
@@ -238,10 +239,10 @@ export function Start({ tabBar, onStarted, earlierFirst }) {
             </span>
             {tick(src === "earlier")}
           </button>
-        </section>
+        </div>
         {src !== "earlier" && <ClubPicker club={club} onChange={setClub} />}
         <section className="d-section">
-          <h3 className="d-eyebrow">BUCKET</h3>
+          <h2 className="d-eyebrow">BUCKET</h2>
           <div
             role="radiogroup"
             aria-label="Bucket size"

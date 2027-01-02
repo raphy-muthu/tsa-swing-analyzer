@@ -21,6 +21,7 @@ import { Trends } from "./Trends.jsx";
 
 export const PHASE_NAMES = { setup: "Setup", top: "Top", impact: "Impact" };
 
+/** The home tab: the fault to fix first, the three scores and the trends. */
 export default function Progress() {
   const ov = useLoad(
     () => Promise.all([api.overview(), api.history(), api.progress().catch(() => null)]),
@@ -127,7 +128,7 @@ export default function Progress() {
       {L && (
         <section className="d-section">
           <div style={{ margin: "0 4px" }}>
-            <h3 className="d-h24">Swing positions</h3>
+            <h2 className="d-h24">Swing positions</h2>
             {L.checked && (
               <p className="d-fine">
                 With your swing check from {shortDate(L.checked.session)}: {L.checked.label.toLowerCase()}{" "}
@@ -249,6 +250,7 @@ function Empty() {
   );
 }
 
+/** Where the phone goes, drawn from above. Also used by the tour and the landing page. */
 export function FilmDiagram({ w = 320, h = 230 }) {
   const t = { fontSize: 14, fontWeight: 800, fontFamily: "-apple-system,system-ui,sans-serif" };
   return (

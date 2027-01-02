@@ -8,6 +8,7 @@ import { BallCounter } from "./BallCounter.jsx";
 import { useHandsFree } from "./handsfree.js";
 import { dose, rangeTheme } from "./shared.js";
 
+/** Keeps the phone's screen on while the component is shown. */
 export function useWakeLock() {
   useEffect(() => {
     let lock = null,
@@ -55,6 +56,10 @@ function useTones(offered) {
   };
 }
 
+/**
+ * The drill screen for hitting balls: pictures or steps, the swing thought and the ball count.
+ * d: the drill; block: its place in the session; index, count: for "2 of 6"; onDone(true) when hands-free ended it.
+ */
 export function Do({ d, block, index, count, onClose, onDone, doneLabel = "Done, next block" }) {
   useWakeLock();
   const [theme, setTheme] = useState(rangeTheme);
@@ -89,7 +94,7 @@ export function Do({ d, block, index, count, onClose, onDone, doneLabel = "Done,
             {[index != null && `${index + 1} of ${count}`, block.level].filter(Boolean).join(" · ") ||
               "Drill"}
           </span>
-          <b>{block.title}</b>
+          <h1>{block.title}</h1>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button
@@ -171,17 +176,21 @@ export function Do({ d, block, index, count, onClose, onDone, doneLabel = "Done,
   );
 }
 
-// A drill opened on its own from Drill detail (#/do/<id>): Done goes back.
+/** A drill opened on its own from Drill detail (#/do/<id>): Done goes back. */
 export function StandaloneDo({ id }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
     api.drill(id).then(setD).catch(setError);
   }, [id]);
+  // This screen has no tab bar, so the error needs its own way out.
   if (error)
     return (
       <Screen rise={false}>
         <ErrorCard error={error} />
+        <a className="d-btn h52" href="#/drills">
+          See all drills
+        </a>
       </Screen>
     );
   if (!d)

@@ -2,10 +2,11 @@
 import { CLUBS } from "./engine/range.js";
 import { cap } from "./kit.jsx";
 
+/** Driver, wood, iron or wedge, as one choice. club: the picked key; onChange(key). */
 export function ClubPicker({ club, onChange, disabled = false }) {
   return (
     <section className="d-section">
-      <h3 className="d-eyebrow">CLUB</h3>
+      <h2 className="d-eyebrow">CLUB</h2>
       <div className="d-chips" role="radiogroup" aria-label="Club you swing">
         {CLUBS.map((c) => (
           <button

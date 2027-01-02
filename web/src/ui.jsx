@@ -6,7 +6,7 @@
 export const tier = (s) => (s <= 3 ? "good" : s <= 6 ? "warn" : "bad");
 const tierWord = (s) => (s <= 3 ? "Pro range" : s <= 6 ? "Unusual" : "Far off");
 
-// A score in its tier's shape. Shape, not just colour, so it reads in sunlight and for colour-blind golfers.
+/** A score in its tier's shape. Shape, not just colour, so it reads in sunlight and for colour-blind golfers. */
 export function ScoreMark({ score, size = 34 }) {
   if (score == null)
     return (

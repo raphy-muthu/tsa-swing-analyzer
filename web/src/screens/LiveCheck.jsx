@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { api } from "../api.js";
-import { ScoreMark, tier } from "../ui.jsx";
-import { handsMoved, isLefty, measure, movement, toPixels, urgency } from "../livemetrics.js";
-
 // Live "hold and check": the phone watches you hold a position and scores ONE measurement.
 //   setup measurements: set up and hold still -> scored.
 //   top measurements:   set up, hold (captures address), turn to the top and hold -> scored.
 //   impact measurements: set up, hold, swing slowly back and down to impact and hold -> scored.
 // Feedback fades as reps add up (every rep for 5, then every 2nd, then every 4th), because
 // practice with less feedback tends to stick better. Every rep is still counted.
+import { useEffect, useRef, useState } from "react";
+import { api } from "../api.js";
+import { ScoreMark, tier } from "../ui.jsx";
+import { handsMoved, isLefty, measure, movement, toPixels, urgency } from "../livemetrics.js";
 
 const STILL_MS = 700; // must hold this long to count as a held position
 const STILL_MOVE = 0.012; // torso lengths per frame: below this = still
@@ -31,6 +30,7 @@ const BONES = [
 
 export const showFeedback = (rep) => rep <= 5 || (rep <= 10 && rep % 2 === 0) || rep % 4 === 0;
 
+/** The live camera check. metric: the one measurement it scores; onClose: leaves the camera. */
 export default function LiveCheck({ metric, onClose }) {
   const video = useRef(null),
     canvas = useRef(null);

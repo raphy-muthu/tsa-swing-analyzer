@@ -7,11 +7,21 @@ import { Badge, Confidence, ErrorCard, Screen, SkeletonList, shortDate, useLoad 
 import { Icon } from "../icons.jsx";
 import { Mascot } from "../Mascot.jsx";
 import { MOMENTS, gapText, momentOf, showRange, showValue } from "./analysis/moments.js";
-import Swing3D from "./analysis/Swing3D.jsx";
 import SwingVideo from "./analysis/SwingVideo.jsx";
 import { DemoLink } from "./Progress.jsx";
 import { TempoCard } from "./Tempo.jsx";
 import { SideBySide } from "../photo.jsx";
+import { later } from "../Later.jsx";
+
+// three.js is big and only the 3D view needs it.
+const Swing3D = later(() => import("./analysis/Swing3D.jsx"), "default", {
+  waiting: (
+    <div className="an-empty" role="status">
+      <b>Opening 3D…</b>
+    </div>
+  ),
+  wholeScreen: false,
+});
 
 const LIST_TITLE = { setup: "AT SETUP", top: "AT THE TOP", impact: "AT IMPACT" };
 const VIEWS = [
@@ -54,6 +64,7 @@ async function loadSwing(session, clip) {
   return { swing, from, swings };
 }
 
+/** The Analysis tab. Every part is optional: with no session it opens the newest swing. */
 export default function Analysis({ session, clip, metric, view }) {
   const r = useLoad(() => loadSwing(session, clip), [session, clip]);
   if (r.error || r.data === null) {

@@ -4,6 +4,10 @@ import { gradient, median, savgol } from "./numeric.js";
 
 const mid = (p, a, b) => [(p[a][0] + p[b][0]) / 2, (p[a][1] + p[b][1]) / 2];
 
+/**
+ * The median shoulder-to-hip distance in pixels: the unit for every length.
+ * @param {number[][][]} px frames x 33 x [x, y]
+ */
 export function torsoLen(px) {
   return median(
     px.map((p) => {

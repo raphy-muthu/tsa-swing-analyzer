@@ -18,6 +18,7 @@ import { Mascot } from "../Mascot.jsx";
 
 const KIND = { range: "Range session", analysis: "Swing analysis", full: "Full analysis" };
 
+/** Every session, newest first, by month. */
 export default function History() {
   const h = useLoad(() => api.history(), []);
   const head = (
@@ -63,9 +64,9 @@ export default function History() {
       )}
       {groups.map((g) => (
         <section key={g.m} className="d-section g8">
-          <h3 className="d-eyebrow" style={{ margin: "0 4px" }}>
+          <h2 className="d-eyebrow" style={{ margin: "0 4px" }}>
             {g.m}
-          </h3>
+          </h2>
           <div className="d-list">
             {g.rows.map((s) => (
               <Row key={s.session} s={s} />

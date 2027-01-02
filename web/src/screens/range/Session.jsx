@@ -15,6 +15,7 @@ import { Summary } from "./Summary.jsx";
 import { dose } from "./shared.js";
 import { readProblem } from "../../readError.js";
 
+/** A running session: shows the step it has reached. local: URL of the clip just filmed, if any. */
 export function Session({ name, local, tabBar, onNew }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);

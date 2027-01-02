@@ -28,7 +28,7 @@ jobs:
       - name: Format
         run: ruff format --check .
       - name: Unit and API tests
-        run: python -m pytest -q
+        run: python -m pytest -q --cov
 
   web:
     runs-on: ubuntu-latest
@@ -49,5 +49,7 @@ jobs:
         run: npm run format:check
       - name: Engine parity tests
         run: npm test
+      - name: Screen and accessibility tests
+        run: npm run test:screens
       - name: Build
         run: npm run build

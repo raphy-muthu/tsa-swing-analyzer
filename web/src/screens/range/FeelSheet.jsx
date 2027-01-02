@@ -7,7 +7,7 @@ import { rangeTheme } from "./shared.js";
 export const GRAD = {
   day: [
     [0.55, 0.21, 27],
-    [0.6, 0.15, 62],
+    [0.56, 0.14, 62],
     [0.45, 0.14, 150],
   ],
   night: [
@@ -16,6 +16,7 @@ export const GRAD = {
     [0.64, 0.16, 150],
   ],
 };
+/** The slider knob's colour, red to green. frac: 0 to 1; theme: "day" or "night". */
 export function knobColor(frac, theme) {
   const S = GRAD[theme];
   const half = frac < 0.38,
@@ -64,6 +65,9 @@ export function FeelSheet({ done, next, onClose, onNext, auto = false }) {
     setClosing(true);
     setTimeout(onClose, 260);
   };
+  // Keyboard and screen readers start in the sheet, and Escape goes back to the drill.
+  const sheet = useRef(null);
+  useEffect(() => sheet.current?.focus(), []);
   const settle = () => {
     if (v == null) return;
     cancelAnimationFrame(raf.current);
@@ -109,8 +113,12 @@ export function FeelSheet({ done, next, onClose, onNext, auto = false }) {
         <div
           className="d-sheet"
           role="dialog"
+          aria-modal="true"
           aria-labelledby="feel-q"
-          style={{ transform: `translateY(${dragY}px)` }}
+          ref={sheet}
+          tabIndex={-1}
+          onKeyDown={(e) => e.key === "Escape" && close()}
+          style={{ transform: `translateY(${dragY}px)`, outline: "none" }}
           onPointerDown={(e) => {
             if (["INPUT", "BUTTON", "LABEL"].includes(e.target.tagName) || e.target.closest("button")) return;
             startY.current = e.clientY;

@@ -5,6 +5,7 @@ import { CoachNote } from "./CoachPick.jsx";
 import { RetestResult } from "./Retest.jsx";
 import { KIND_GROUP, dose, minutes } from "./shared.js";
 
+/** The session plan. s: the session; current: the index of the next block, -1 when all are done. */
 export function Plan({ s, current, tabBar, onStart, onEnd }) {
   const { plan, progress } = s;
   const f = plan.focus;
@@ -114,9 +115,9 @@ export function Plan({ s, current, tabBar, onStart, onEnd }) {
         <Gear gear={gear} />
         {groups.map(({ g, rows }) => (
           <section key={g + rows[0][1]} className="d-section g2">
-            <h3 className="d-eyebrow" style={{ margin: "0 0 2px" }}>
+            <h2 className="d-eyebrow" style={{ margin: "0 0 2px" }}>
               {g}
-            </h3>
+            </h2>
             <ol className="d-drows" style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {rows.map(([b, i]) => row(b, i))}
             </ol>

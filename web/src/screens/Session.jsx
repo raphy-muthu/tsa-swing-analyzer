@@ -10,6 +10,7 @@ import { PHASE_NAMES } from "./Progress.jsx";
 const KIND = { range: "Range session", analysis: "Swing analysis", full: "Full analysis" };
 const LIST_TITLE = { setup: "AT SETUP", top: "AT THE TOP", impact: "AT IMPACT" };
 
+/** One session's scores by swing position. phase: the position to open on. */
 export default function Session({ name, phase: phase0 }) {
   const r = useLoad(() => Promise.all([api.session(name), api.history().catch(() => null)]), [name]);
   const [s, hist] = r.data || [];
@@ -70,7 +71,7 @@ export default function Session({ name, phase: phase0 }) {
         link={`#/analysis/${encodeURIComponent(name)}?metric=${top?.key || ""}&view=video`}
       />
       <section className="d-section g8">
-        <h3 className="d-eyebrow">{LIST_TITLE[phase]}</h3>
+        <h2 className="d-eyebrow">{LIST_TITLE[phase]}</h2>
         <ol className="d-list">
           {rows.map((m) => {
             const n = m.rank_urgency ?? m.urgency;

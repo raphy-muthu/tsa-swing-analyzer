@@ -5,17 +5,25 @@ import "./daylight.css";
 import Progress from "./screens/Progress.jsx";
 import Tour from "./screens/Tour.jsx";
 import * as tour from "./tour.js";
-import History from "./screens/History.jsx";
 import Range, { StandaloneDo } from "./screens/Range.jsx";
 import Session from "./screens/Session.jsx";
-import LiveCheck from "./screens/LiveCheck.jsx";
-import Drills, { DrillDetail } from "./screens/Drills.jsx";
-import AddSwing from "./screens/AddSwing.jsx";
-import Analysis from "./screens/Analysis.jsx";
-import About from "./screens/About.jsx";
-import { Assign, Coach } from "./screens/Coach.jsx";
-import Share from "./screens/Share.jsx";
-import Tempo from "./screens/Tempo.jsx";
+import { later } from "./Later.jsx";
+
+// Progress, Range and Session open with the app. Every other screen is downloaded when it is first opened.
+const About = later(() => import("./screens/About.jsx"));
+const AddSwing = later(() => import("./screens/AddSwing.jsx"));
+const Analysis = later(() => import("./screens/Analysis.jsx"));
+const Assign = later(() => import("./screens/Coach.jsx"), "Assign");
+const Coach = later(() => import("./screens/Coach.jsx"), "Coach");
+const DrillDetail = later(() => import("./screens/Drills.jsx"), "DrillDetail");
+const Drills = later(() => import("./screens/Drills.jsx"));
+const History = later(() => import("./screens/History.jsx"));
+const LiveCheck = later(() => import("./screens/LiveCheck.jsx"));
+const Share = later(() => import("./screens/Share.jsx"));
+const Tempo = later(() => import("./screens/Tempo.jsx"));
+// The screens behind the tab bar are fetched in the background once the first screen is up, so a weak
+// signal at the range doesn't stop them from opening later.
+const SOON = [Analysis, Drills, AddSwing];
 
 // Hash routes: #/  #/about (landing page)  #/history  #/welcome (opens the tour)  #/range  #/drills[/<family>]  #/drill/<id>  #/do/<id>
 // #/add[/<session>] (add a swing; with a session: its progress)  #/demo (reads the first demo swing)
@@ -87,6 +95,39 @@ function useServerCheck() {
   return stale;
 }
 
+/** Arrow keys move between the choices of a radio group, as screen reader and keyboard users expect. */
+function radioKeys(e) {
+  const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  const group = by && e.target.getAttribute("role") === "radio" && e.target.closest('[role="radiogroup"]');
+  if (!group) return;
+  e.preventDefault();
+  const all = [...group.querySelectorAll('[role="radio"]:not(:disabled)')];
+  const to = all[(all.indexOf(e.target) + by + all.length) % all.length];
+  to.focus();
+  to.click();
+}
+
+// What the browser tab, the history list and a screen reader call each screen.
+const TITLES = {
+  about: "About",
+  add: "Add a swing",
+  analysis: "Analysis",
+  assign: "From your coach",
+  coach: "A swing to look at",
+  demo: "Demo swing",
+  do: "Drill",
+  drill: "Drill",
+  drills: "Drills",
+  history: "Swing history",
+  live: "Live check",
+  range: "Range",
+  s: "Swing positions",
+  see3d: "Analysis",
+  share: "Share",
+  tempo: "Tempo tones",
+};
+
+/** The four tabs at the bottom. tab: the key of the one that is open. */
 export function TabBar({ tab }) {
   return (
     <nav className="d-tabbar" aria-label="Main">
@@ -107,6 +148,7 @@ export function TabBar({ tab }) {
   );
 }
 
+/** The whole app: reads the address and shows the screen that belongs to it. */
 export default function App() {
   const {
     parts: [a, b, c],
@@ -120,6 +162,14 @@ export default function App() {
     else if (!window.location.hash && !tour.firstRunDone()) window.location.replace("#/about");
     else if (!["about", "coach", "assign"].includes(a)) tour.startIfNew(); // a coach came for one page
   }, [a]);
+
+  useEffect(() => {
+    document.title = `${TITLES[a] || "Progress"} · Swing Analyzer`;
+  }, [a]);
+  useEffect(() => {
+    const t = setTimeout(() => SOON.forEach((screen) => screen.preload()), 2500);
+    return () => clearTimeout(t);
+  }, []);
 
   if (a === "about") return <About />;
 
@@ -142,7 +192,7 @@ export default function App() {
     bar = false;
   } // Range shows the bar itself
   else if (a === "do" && b) {
-    screen = <StandaloneDo id={b} />;
+    screen = <StandaloneDo key={b} id={b} />;
     bar = false;
   } else if (a === "drills") {
     screen = <Drills family={b} metric={query.get("metric")} />;
@@ -158,13 +208,13 @@ export default function App() {
     screen = <Tempo />;
     tab = "drills";
   } else if (a === "drill" && b) {
-    screen = <DrillDetail id={b} />;
+    screen = <DrillDetail key={b} id={b} />;
     tab = "drills";
   } else if (a !== "live") screen = <Progress />;
 
   if (screen) {
     return (
-      <div className="d-app">
+      <div className="d-app" onKeyDown={radioKeys}>
         {stale && (
           <div className="d-update" role="status">
             <span>New version ready</span>

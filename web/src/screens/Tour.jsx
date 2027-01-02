@@ -67,6 +67,7 @@ function StepExtra({ id, hasTarget }) {
   return null;
 }
 
+/** Draws the open step of the tour, or nothing when it is closed. */
 export default function Tour() {
   const i = useSyncExternalStore(tour.subscribe, tour.current);
   const step = i >= 0 ? tour.STEPS[i] : null;

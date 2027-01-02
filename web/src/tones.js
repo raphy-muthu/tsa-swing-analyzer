@@ -16,6 +16,7 @@ export function savedTempo() {
     return DEFAULT;
   }
 }
+/** Remembers the chosen tempo in this browser. */
 export function saveTempo(t) {
   try {
     localStorage.setItem(KEY, JSON.stringify(t));
