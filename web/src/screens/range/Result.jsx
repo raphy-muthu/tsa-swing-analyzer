@@ -10,6 +10,7 @@ import { Mascot } from "../../Mascot.jsx";
 export const notYetLine = (line, c) =>
   c.urgency < c.start_urgency || !line ? line : line.replace(/,? but .*$/, ".");
 
+/** A score that counts from the old number to the new one. */
 export function NowBadge({ from, to }) {
   const [n, setN] = useState(from);
   useEffect(() => {
@@ -54,6 +55,7 @@ export function NowBadge({ from, to }) {
   );
 }
 
+/** The swing check's result. res: the check; index: its block; onNext: goes on with the session. */
 export function Result({ s, res, index, onNext }) {
   const c = res.check,
     f = s.plan.focus;
@@ -140,8 +142,10 @@ export function Result({ s, res, index, onNext }) {
   );
 }
 
-// The check swing's impact frame, whole (contain), 380 tall. Uses the check's own pose data when the
-// engine sent it, else the plain photo.
+/**
+ * The check swing's impact frame, whole (contain), 380 tall. Uses the check's own pose data when the
+ * engine sent it, else the plain photo.
+ */
 export function CheckFrame({ name, visual, img, metric }) {
   if (visual?.keypoints) {
     return (

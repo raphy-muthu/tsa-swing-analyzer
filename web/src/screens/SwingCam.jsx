@@ -1,8 +1,3 @@
-import { useEffect, useRef, useState } from "react";
-import { api as engine } from "../api.js";
-import { checkCamera, steady, TIPS } from "../engine/camcheck.js";
-import { Icon } from "../icons.jsx";
-
 // Swing check camera: the whole frame (contain), dark on purpose. The phone watches for you to be in
 // frame (feet and head) and says how to move the phone (engine/camcheck.js), then records on its own: it starts recording as soon as you're framed, marks
 // the swing when the hands move fast and rise above the shoulders, and stops ~1.5 s after you settle
@@ -11,6 +6,10 @@ import { Icon } from "../icons.jsx";
 // framing -> ready -> recording -> saved (parent shows "Got it. Measuring…" until the result is back)
 // again: after each swing, go back to watching for the next one instead of stopping (Range start
 // films 1 or 2 swings this way). extra: buttons the parent adds to the bottom bar.
+import { useEffect, useRef, useState } from "react";
+import { api as engine } from "../api.js";
+import { checkCamera, steady, TIPS } from "../engine/camcheck.js";
+import { Icon } from "../icons.jsx";
 
 const COPY = {
   starting: { status: "Starting the camera…", hint: "Phone on your bag, down the target line" },
@@ -32,6 +31,15 @@ const mime = () => {
   return "";
 };
 
+/**
+ * The camera that films a swing by itself.
+ * @param {object} props
+ * @param {string} props.label what is being filmed; step and hint add to it
+ * @param {"saved"|null} props.state set by the parent while it handles a clip
+ * @param {(clip: File) => void} props.onClip gets each filmed or chosen video
+ * @param {boolean} [props.again] keep watching for another swing after each one
+ * @param {object} [props.extra] more buttons for the bottom bar
+ */
 export default function SwingCam({
   label,
   step,
@@ -194,7 +202,9 @@ export default function SwingCam({
       try {
         if (!navigator.mediaDevices?.getUserMedia)
           throw new Error(
-            "The camera needs a secure connection. On your phone, open the https:// address that the Terminal printed.",
+            window.isSecureContext
+              ? "This browser can't open the camera. Choose a video instead."
+              : "The camera needs a secure connection. On your phone, open the https:// address that the Terminal printed.",
           );
         stream = await navigator.mediaDevices
           .getUserMedia({ video: { facingMode: "environment" }, audio: true })

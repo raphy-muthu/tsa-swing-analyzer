@@ -24,7 +24,7 @@ Needs Python 3.12 and Node 18 or newer.
 git clone --recurse-submodules https://github.com/raphy-muthu/tsa-swing-analyzer.git
 cd tsa-swing-analyzer
 python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt      # app packages + pytest, httpx, ruff
+pip install -r requirements-dev.txt      # app packages + pytest, pytest-cov, httpx, ruff
 cd web && npm install && npm run build && cd ..
 bash app.sh                               # downloads the pose models on first run
 ```
@@ -167,9 +167,10 @@ The app offers demo swings once there is at least one. To add one:
 ## Test
 
 ```bash
-python -m pytest                # unit and API tests, about 2 seconds
+python -m pytest                # unit, API and pipeline tests, about 10 seconds; --cov must stay above 70%
 ruff check .                    # Python lint
 cd web && npm test              # JavaScript engine parity tests
+cd web && npm run test:screens  # every screen, a whole session, accessibility
 cd web && npm run lint          # ESLint
 cd web && npm run format:check  # Prettier
 python tests/make_clips.py      # once: builds the end-to-end test clips

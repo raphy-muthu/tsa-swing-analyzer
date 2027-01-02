@@ -1,5 +1,7 @@
 # Swing Analyzer
 
+[![tests](https://github.com/raphy-muthu/tsa-swing-analyzer/actions/workflows/tests.yml/badge.svg)](https://github.com/raphy-muthu/tsa-swing-analyzer/actions/workflows/tests.yml)
+
 A golf practice coach for your phone. Film one or two swings from behind at the driving range. The
 app measures 13 body positions and your swing plane, compares them with 193 tour swings, picks the
 one fault to fix first, and turns your bucket of balls into a coached session: warm-up, drills, a
@@ -14,7 +16,25 @@ wrong, but they stop there. Swing Analyzer is built around the practice itself: 
 time, drills that need only a club, balls, tees, your bag and a headcover, and a retest in the
 middle of the session so you know whether the fix is working before you leave the range.
 
-TSA Software Development, 2026-27 theme: software that improves how people learn or practice a skill.
+## How it fits the theme
+
+TSA Software Development, 2026-27: software that improves how people learn, teach, practice, or develop skills.
+
+| | In the app |
+|---|---|
+| **Learn** | A short tour with Dimple, the golf ball. Each new drill is taught once: why, what it looks like, how to do it. |
+| **Teach** | A coach, parent or teammate opens a link, sees the scores and a stick figure, and sends back a drill and a note. |
+| **Practice** | One bucket of balls becomes a session for one fault, from slow drills to full swings at targets. |
+| **Develop** | A swing check in the middle and a retest next time show if the fix worked, and if it lasted. |
+
+## What is new
+
+- **It changes the plan while you practice.** One filmed swing mid-session decides if the rest of the bucket is
+  targets or more drills.
+- **It checks that the fix lasted.** The next session starts by measuring the last fault again.
+- **It says how sure it is.** Every result has a confidence level and the reasons for it.
+- **It can run with no server.** The analysis also runs inside the phone's browser (all but the swing plane), so the
+  video never leaves the phone. Tests check that both versions give the same results.
 
 ## How it works
 
@@ -85,9 +105,10 @@ certificate is made by your own computer, so Safari warns once; the camera needs
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest              # 139 unit and API tests
+python -m pytest              # 161 unit, API and whole-pipeline tests (add --cov for coverage: 86%)
 ruff check . && ruff format --check .    # Python lint and format
 (cd web && npm run lint && npm run format:check && npm test)   # web lint, format, engine tests
+(cd web && npm run test:screens)         # opens every screen, plays a whole session, checks accessibility
 python tests/make_clips.py    # once: builds the end-to-end test clips
 python tests/e2e.py           # real swings through the real server, about 15 minutes
 python -m tools.reference.eval_phases   # phase detection vs GolfDB labels (needs the GolfDB data)
@@ -99,6 +120,10 @@ GitHub Actions runs all of these except e2e.py, plus the web build, on every pus
 | File | What it covers |
 |---|---|
 | `tests/test_scoring.py` | the 1-10 scale, noise, ranking, style discount, optional club metrics |
+| `tests/test_pipeline.py` | a real swing's saved pose: phases, scores, sound, left-handers, and both command-line tools |
+| `tests/test_club.py` | finding the club in a drawn video where the right answer is known |
+| `tests/test_style.py` | matching the golfer to similar pros, and moving the ranges |
+| `web/src/screens/screens.test.jsx` | every screen, a whole range session, and the axe accessibility rules |
 | `tests/test_phases.py` | phase detection on a synthetic swing with known frames |
 | `tests/test_range.py` | buckets, session building, the check swing, passing rules, drill gear |
 | `tests/test_plan.py` | the report drills use only common gear and each has a cue |
@@ -134,6 +159,7 @@ web/src/          the phone app (React + Vite)
   App.jsx           routes and tab bar
   screens/          Progress, Range, Drills, Session, History, Analysis, SwingCam, LiveCheck, About,
                     Share, Coach, Tempo
+  Later.jsx         downloads a screen the first time it is opened
   kit.jsx           shared components
   photo.jsx         "you vs. a typical pro" photo overlay
   engine/, local/   the same analysis and API in JavaScript, for running with no computer

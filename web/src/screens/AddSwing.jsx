@@ -14,6 +14,7 @@ const MAX = 3;
 const POLL_MS = 1500;
 const goTo = (hash) => window.location.replace(hash); // replace: Back skips the finished steps
 
+/** Add a swing (#/add). session: shows the progress of swings being read; demo: reads the demo swing. */
 export default function AddSwing({ session, demo = false }) {
   const [local, setLocal] = useState(null); // object URL of the first video, shown while it is read
   useEffect(() => () => local && URL.revokeObjectURL(local), [local]);

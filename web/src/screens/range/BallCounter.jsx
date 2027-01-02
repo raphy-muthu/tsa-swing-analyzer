@@ -7,6 +7,7 @@ const LEVELS = [
   ["far", "Sensitive"],
 ];
 
+/** The ball count with +1 and -1, and the hands-free switch. hf: from useHandsFree. */
 export function BallCounter({ hf, balls }) {
   return (
     <div className="d-count">

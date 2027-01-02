@@ -1,3 +1,4 @@
+// Drills tab: Library -> Fault page -> Drill detail.
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { go } from "../App.jsx";
@@ -20,8 +21,6 @@ import Photo from "../photo.jsx";
 import { Icon } from "../icons.jsx";
 import { Mascot } from "../Mascot.jsx";
 
-// Drills tab: Library -> Fault page -> Drill detail.
-
 const LEVELS = ["Hold", "Slow", "70%", "Full"];
 const worstOf = (f) => Math.max(0, ...f.metrics.map((m) => m.rank_urgency ?? m.urgency ?? 0));
 const topMetric = (f) =>
@@ -29,6 +28,7 @@ const topMetric = (f) =>
 const drillCount = (f) => new Set(f.rungs.flatMap((r) => r.drills.map((d) => d.id))).size;
 const startRung = (f) => f.start_rung || (worstOf(f) >= 7 ? 1 : 2);
 
+/** The Drills tab: all faults, or one fault's page. metric: the measurement to show first. */
 export default function Drills({ family, metric }) {
   const r = useLoad(() => api.drills(), []);
   if (r.error)
@@ -100,7 +100,7 @@ function Library({ families }) {
         </a>
       )}
       <section className="d-section" style={{ gap: 12 }}>
-        <h3 className="d-eyebrow">{focus ? "ALL FAULTS" : "FAULTS"}</h3>
+        <h2 className="d-eyebrow">{focus ? "ALL FAULTS" : "FAULTS"}</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
           {rest.map((f) => {
             const d = f.rungs[0]?.drills[0];
@@ -247,7 +247,7 @@ function Family({ f, metric, session }) {
         )}
         {shown.style_note && <p className="d-fine">{shown.style_note}</p>}
         <section className="d-section">
-          <h3 className="d-eyebrow">MEASURED</h3>
+          <h2 className="d-eyebrow">MEASURED</h2>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {f.metrics.map((m) => {
               const on = m.key === sel;
@@ -280,7 +280,7 @@ function Family({ f, metric, session }) {
           </div>
         </section>
         <section className="d-section g14">
-          <h3 className="d-eyebrow">YOUR LADDER</h3>
+          <h2 className="d-eyebrow">YOUR LADDER</h2>
           <ol
             aria-label={`Start at ${LEVELS[start - 1]}`}
             style={{
@@ -404,6 +404,7 @@ function Family({ f, metric, session }) {
 }
 
 // ---------------------------------------------------------------- Drill detail
+/** One drill (#/drill/<id>): its pictures, steps and swing thought. */
 export function DrillDetail({ id }) {
   const r = useLoad(() => Promise.all([api.drill(id), api.drills().catch(() => null)]), [id]);
   const [d, lib] = r.data || [];
@@ -467,7 +468,7 @@ export function DrillDetail({ id }) {
       )}
       {steps.length > 0 && (
         <section className="d-section g8">
-          <h3 className="d-eyebrow">DO IT</h3>
+          <h2 className="d-eyebrow">DO IT</h2>
           <ol
             style={{
               listStyle: "none",

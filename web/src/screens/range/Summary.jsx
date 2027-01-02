@@ -4,6 +4,7 @@ import { Icon } from "../../icons.jsx";
 import { notYetLine } from "./Result.jsx";
 import { realMinutes } from "./shared.js";
 
+/** The end of a session. s: the finished session; name: its name, for the share link. */
 export function Summary({ s, name }) {
   const { plan, check } = s;
   const f = plan.focus;
@@ -90,7 +91,7 @@ export function Summary({ s, name }) {
         ]}
       />
       <section className="d-section" style={{ gap: 6 }}>
-        <h3 className="d-eyebrow">BLOCKS</h3>
+        <h2 className="d-eyebrow">BLOCKS</h2>
         <ol className="d-drows" style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {played.length === 0 && (
             <li className="d-fine" style={{ padding: "10px 0" }}>

@@ -19,6 +19,11 @@ export function findImpact(h) {
   return argmax(h.map((v, i) => Math.min(before[i], after[i]) - v));
 }
 
+/**
+ * The top of the backswing: the highest the hands get before impact.
+ * @param {number[]} h hand height per frame
+ * @param {number} impact the frame of impact
+ */
 export function findTop(h, impact) {
   const seg = h.slice(0, impact + 1),
     top = Math.max(...seg);
@@ -48,6 +53,12 @@ export function findAddress(speed, takeaway, top) {
   return lo + argmin(k.slice(lo, takeaway + 1));
 }
 
+/**
+ * The frames of address, takeaway, top and impact (swing/phases.py).
+ * @param {number[][][]} px frames x 33 x [x, y], right-handed
+ * @param {number} [impactOffset] frames added to impact; 0 for phone video
+ * @returns {{address: number, takeaway: number, top: number, impact: number}}
+ */
 export function detectPhases(px, impactOffset = GOLFDB_IMPACT_OFFSET) {
   const hImp = handSignals(px, IMPACT_WIN);
   const impact = Math.min(px.length - 1, findImpact(hImp.height) + impactOffset);

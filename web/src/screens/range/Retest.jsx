@@ -4,12 +4,13 @@ import { Badge, cap, plural } from "../../kit.jsx";
 import { Icon } from "../../icons.jsx";
 import { SETUP_FAMILIES } from "../../engine/range.js";
 
+/** Says that the next swings retest the last fix. due: {metric, club, ...}; club: the picked one. */
 export function RetestNote({ due, club }) {
   if (!due) return null;
   const other = SETUP_FAMILIES.includes(due.family) && club !== due.club;
   return (
     <section className="d-card d-section g8" style={{ padding: 18 }}>
-      <h3 className="d-eyebrow flag">RETEST FIRST</h3>
+      <h2 className="d-eyebrow flag">RETEST FIRST</h2>
       <b style={{ fontSize: 17, fontWeight: 800 }}>{due.label}</b>
       <p className="d-body">
         {other
@@ -33,9 +34,9 @@ export function RetestResult({ r, focus }) {
   return (
     <section className="d-card d-section g8" style={{ padding: 18 }} aria-label="Retest result">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <h3 className="d-eyebrow" style={{ color: r.held ? "var(--good)" : "var(--warn)" }}>
+        <h2 className="d-eyebrow" style={{ color: r.held ? "var(--good)" : "var(--warn)" }}>
           {r.held ? "RETEST: IT HELD" : r.passed_before ? "RETEST: IT SLIPPED" : "RETEST: NOT YET"}
-        </h3>
+        </h2>
         {r.streak > 1 && <span className="d-pill">{r.streak} in a row</span>}
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

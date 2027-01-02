@@ -17,6 +17,7 @@ const PHASE_NAMES = { setup: "Setup", top: "Top", impact: "Impact" };
 const phaseOf = (key) => METRICS[key][1];
 const say = (m) => (m.urgency > 3 && P.headlineFor(m.key, m.side)) || "Like the pros";
 
+/** The golfer's stick figure over a typical pro's. phase: "setup", "top" or "impact". */
 export function Sticks({ swing, phase, w = 340, h = 360 }) {
   const f = figures(swing, P.PRO_POSE, phase, w, h);
   if (!f) return <p className="d-sub">The body wasn't clear enough to draw here.</p>;
@@ -70,6 +71,7 @@ const Loading = () => (
   </Screen>
 );
 
+/** What a coach sees when they open the golfer's link. data: the d= part of the address. */
 export function Coach({ data }) {
   const r = useLoad(() => decodeSwing(data), [data]);
   if (r.error) return <BadLink error={r.error} />;
@@ -144,9 +146,9 @@ function Review({ swing }) {
       <section className="d-section g8">
         <h2 className="d-h24">What should they work on?</h2>
         <p className="d-fine">1 is like tour players, 10 is far off. The app picked the first one.</p>
-        <ol className="d-list" role="radiogroup" aria-label="What to work on">
+        <div className="d-list" role="radiogroup" aria-label="What to work on">
           {ranked.map((x) => (
-            <li key={x.key} className={`an-num ${x.key === metric ? "on" : ""}`}>
+            <div key={x.key} className={`an-num ${x.key === metric ? "on" : ""}`}>
               <button
                 role="radio"
                 aria-checked={x.key === metric}
@@ -163,17 +165,17 @@ function Review({ swing }) {
                 </span>
                 <Badge n={x.urgency} size={36} />
               </button>
-            </li>
+            </div>
           ))}
-        </ol>
+        </div>
       </section>
       <section className="d-section g8">
         <h2 className="d-h24">Pick a drill</h2>
-        <ol className="d-list" role="radiogroup" aria-label="Drill">
+        <div className="d-list" role="radiogroup" aria-label="Drill">
           {drills.map(({ rung, d }) => {
             const id = `${rung}:${d.id}`;
             return (
-              <li key={id} className={`an-num ${id === chosen ? "on" : ""}`}>
+              <div key={id} className={`an-num ${id === chosen ? "on" : ""}`}>
                 <button
                   role="radio"
                   aria-checked={id === chosen}
@@ -189,10 +191,10 @@ function Review({ swing }) {
                     </span>
                   </span>
                 </button>
-              </li>
+              </div>
             );
           })}
-        </ol>
+        </div>
       </section>
       <label className="d-section g8">
         <b className="d-h24">Add a note</b>
@@ -222,6 +224,7 @@ function Review({ swing }) {
   );
 }
 
+/** The coach's answer, opened by the golfer. data: the d= part of the address. */
 export function Assign({ data }) {
   const r = useLoad(() => decodeAssignment(data), [data]);
   const [error, setError] = useState(null);

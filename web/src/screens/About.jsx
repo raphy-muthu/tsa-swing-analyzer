@@ -33,6 +33,7 @@ const TURN = (20 * Math.PI) / 180; // a little round from straight behind, so th
 const flat = (x, y, z) => [x * Math.cos(TURN) + z * Math.sin(TURN), y];
 const SOURCE = "https://github.com/raphy-muthu/tsa-swing-analyzer";
 
+/** The landing page (#/about): what the app does, for someone who has never seen it. */
 export default function About() {
   const demos = useDemos();
   const [local, setLocal] = useState(false); // the engine runs in this page, so nothing is uploaded

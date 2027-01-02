@@ -69,6 +69,7 @@ function Chart({ points, label }) {
   );
 }
 
+/** A line for each fault worked on, from the first score to now. faults: from api.progress(). */
 export function Trends({ faults }) {
   const [all, setAll] = useState(false);
   if (!faults?.length) return null;
@@ -76,7 +77,7 @@ export function Trends({ faults }) {
   return (
     <section className="d-section">
       <div style={{ margin: "0 4px" }}>
-        <h3 className="d-h24">Your fixes</h3>
+        <h2 className="d-h24">Your fixes</h2>
         <p className="d-fine">Scores go from 10 to 1. Lower is more like the pros.</p>
       </div>
       {shown.map((f) => (

@@ -9,6 +9,7 @@ import { ErrorCard, Screen, SkeletonList } from "../kit.jsx";
 import { Session } from "./range/Session.jsx";
 import { Start } from "./range/Start.jsx";
 
+/** The Range tab: the running session, or the start screen when there is none. */
 export default function Range({ tabBar }) {
   const [cur, setCur] = useState(undefined);
   const [error, setError] = useState(null);

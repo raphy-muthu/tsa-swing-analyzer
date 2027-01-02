@@ -172,6 +172,11 @@ export async function encodeAssignment(a) {
   return pack({ v: VERSION, a: [metric, drill, rung, note, date] });
 }
 
+/**
+ * Reads a coach's answer out of a link.
+ * @param {string} text the d= part of the link
+ * @returns {Promise<object>} the checked assignment; throws BAD_LINK if it is damaged
+ */
 export async function decodeAssignment(text) {
   let a = null;
   try {

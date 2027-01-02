@@ -61,6 +61,11 @@ export function isLeftHanded(px) {
   return mean([15, 16]) < mean([23, 24]);
 }
 
+/**
+ * A left-hander's points flipped into a right-hander's: x mirrored in a frame w wide, left and right swapped.
+ * @param {number[][][]} px frames x 33 x [x, y]
+ * @param {number} w frame width in pixels
+ */
 export function mirror(px, w) {
   return px.map((p) => {
     const m = p.map(([x, y]) => [w - x, y]);

@@ -3,6 +3,7 @@ import { Dots, Gear, PagerTrack, Pair, Tags, usePager } from "../../kit.jsx";
 import Photo from "../../photo.jsx";
 import { dose } from "./shared.js";
 
+/** The pages that teach a new drill. onSkip: goes on to the drill, from "Skip" or the last page. */
 export function Learn({ d, focus, name, block, onSkip }) {
   const pages = [];
   if (focus) pages.push("Why");

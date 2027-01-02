@@ -1,9 +1,9 @@
+// Shared pieces of the Daylight screens (docs/design/prototype).
+// Icons live in icons.jsx; ICONS is re-exported here so existing imports keep working.
 import { useEffect, useRef, useState } from "react";
 import { Icon, ICONS } from "./icons.jsx";
 import { Mascot } from "./Mascot.jsx";
 
-// Shared pieces of the Daylight screens (docs/design/prototype).
-// Icons live in icons.jsx; ICONS is re-exported here so existing imports keep working.
 export { ICONS };
 
 export const band = (n) => (n <= 3 ? "good" : n <= 6 ? "warn" : "bad");
@@ -31,7 +31,7 @@ const GEAR = {
 };
 export const gearLabel = (g) => GEAR[g] || cap(g);
 
-// Score badge: circle (1-3), square (4-6), double square (7-10). Lower is better.
+/** Score badge: circle (1-3), square (4-6), double square (7-10). Lower is better. */
 export function Badge({ n, size = 36, ring = 2.5, label }) {
   if (n == null)
     return (
@@ -69,6 +69,7 @@ export function Badge({ n, size = 36, ring = 2.5, label }) {
   );
 }
 
+/** The way back at the top of a screen: a link with href, else a button (the browser's Back by default). */
 export function Back({ href, label, onClick }) {
   const inner = (
     <>
@@ -89,6 +90,7 @@ export function Back({ href, label, onClick }) {
 
 export const Chev = () => <Icon name="chevron" className="d-chev" viewBox="0 0 10 16" aria-hidden="true" />;
 
+/** A row of small labels, such as the bad shots a fault causes. Shows nothing without items. */
 export function Tags({ label = "Causes", items, big }) {
   if (!items?.length) return null;
   return (
@@ -131,6 +133,7 @@ export function Confidence({ c }) {
   );
 }
 
+/** What a drill needs, as chips. Shows nothing without gear. */
 export function Gear({ gear, label = "You need", big }) {
   if (!gear?.length) return null;
   return (
@@ -145,6 +148,7 @@ export function Gear({ gear, label = "You need", big }) {
   );
 }
 
+/** Big numbers side by side. items: [[number, label], ...]. */
 export function Stats({ items, small }) {
   return (
     <div className={`d-stats ${small ? "small" : ""}`}>
@@ -159,7 +163,7 @@ export function Stats({ items, small }) {
   );
 }
 
-// Right on the left (a little wider), wrong on the right with a red ring. Drawings keep fixed sizes.
+/** Right on the left (a little wider), wrong on the right with a red ring. Drawings keep fixed sizes. */
 export function Pair({
   d,
   height = 230,
@@ -201,6 +205,7 @@ export function Pair({
   );
 }
 
+/** The small picture in a list row: a drill's drawing, or an icon by name. */
 export function Thumb({ d, icon }) {
   if (icon)
     return (
@@ -215,7 +220,7 @@ export function Thumb({ d, icon }) {
   );
 }
 
-// A scrolling screen with an optional pinned bar. rise: the rise-in animation for its blocks.
+/** A scrolling screen with an optional pinned bar. rise: the rise-in animation for its blocks. */
 export function Screen({ children, pinned, rise = true, className = "", scrollRef, style }) {
   return (
     <div className="d-screen">
@@ -227,7 +232,7 @@ export function Screen({ children, pinned, rise = true, className = "", scrollRe
   );
 }
 
-// Fetch helper: {data, error, reload}. error.offline = the computer can't be reached.
+/** Fetch helper: {data, error, reload}. error.offline = the computer can't be reached. */
 export function useLoad(fn, deps) {
   const [st, setSt] = useState({ data: null, error: null });
   const [n, setN] = useState(0);
@@ -248,6 +253,7 @@ export function useLoad(fn, deps) {
   return { ...st, reload: () => setN((x) => x + 1) };
 }
 
+/** The card for when the computer running the engine can't be reached. */
 export function Offline({ onRetry }) {
   return (
     <section className="d-card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: 24 }}>
@@ -261,6 +267,7 @@ export function Offline({ onRetry }) {
   );
 }
 
+/** What went wrong, with "Try again" when onRetry is given. */
 export function ErrorCard({ error, onRetry }) {
   if (error?.offline) return <Offline onRetry={onRetry} />;
   return (
@@ -280,6 +287,7 @@ export function ErrorCard({ error, onRetry }) {
 export const Shim = ({ w = "100%", h = 12, r = 8 }) => (
   <i className="d-shim" style={{ width: w, height: h, borderRadius: r }} />
 );
+/** Grey shapes in place of a screen that is still loading. */
 export function SkeletonList() {
   return (
     <>
@@ -303,8 +311,10 @@ export function SkeletonList() {
   );
 }
 
-// Horizontal pages (First run, Learn): one track, a drag follows the finger past 8 px, rubber band
-// at the ends, 50 px changes page.
+/**
+ * Horizontal pages (First run, Learn): one track, a drag follows the finger past 8 px, rubber band
+ * at the ends, 50 px changes page.
+ */
 export function usePager(count) {
   const [page, setPage] = useState(0);
   const [dx, setDx] = useState(0);
@@ -347,6 +357,7 @@ export function usePager(count) {
   return { page, go, handlers, drag, dx: d };
 }
 
+/** The sliding strip of pages. pager: from usePager; children: one element per page. */
 export function PagerTrack({ pager, children }) {
   const ref = useRef(null);
   const [step, setStep] = useState(390);
@@ -372,6 +383,7 @@ export function PagerTrack({ pager, children }) {
   );
 }
 
+/** One dot per page, and the way to jump to it. names: what a screen reader calls each page. */
 export function Dots({ pager, names }) {
   return (
     <div className="d-dots" role="tablist" aria-label="Pages">
@@ -390,7 +402,7 @@ export function Dots({ pager, names }) {
   );
 }
 
-// Fits two non-wrapping lines to the full width (28-80 px).
+/** Fits two non-wrapping lines to the full width (28-80 px). */
 export function useFit(deps) {
   const ref = useRef(null);
   const [size, setSize] = useState(44);
@@ -432,7 +444,7 @@ export function useFit(deps) {
   return [ref, size];
 }
 
-// "Lead pocket into the bag." -> ["“Lead pocket", "into the bag.”"]: two lines, balanced by length.
+/** "Lead pocket into the bag." -> ["“Lead pocket", "into the bag.”"]: two lines, balanced by length. */
 export function twoLines(cue) {
   const w = (cue || "").split(" ");
   if (w.length < 2) return [`“${cue}”`];

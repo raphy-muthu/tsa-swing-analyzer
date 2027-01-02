@@ -10,6 +10,7 @@ const LO = 1.5,
   HI = 5.5; // the ends of the scale
 const at = (r) => `${(100 * (Math.min(HI, Math.max(LO, r)) - LO)) / (HI - LO)}%`;
 
+/** Backswing to downswing for one swing, next to the tour. Shows nothing if it wasn't measured. */
 export function TempoCard({ swing }) {
   const r = ratio(swing.event_ms);
   if (r == null) return null;
@@ -44,6 +45,7 @@ export function TempoCard({ swing }) {
 
 const NAMES = { start: "Back", top: "Top", impact: "Hit" };
 
+/** The tempo tones screen (#/tempo): pick a ratio and a speed, and swing to the beats. */
 export default function Tempo() {
   const [t, setT] = useState(savedTempo);
   const [on, setOn] = useState(false);

@@ -33,7 +33,7 @@ export default [
   },
   {
     // Node scripts and tests
-    files: ["scripts/**", "**/*.test.js", "vite.config.js", "eslint.config.js"],
+    files: ["scripts/**", "**/*.test.{js,jsx}", "vite.config.js", "eslint.config.js"],
     languageOptions: { globals: { ...globals.node } },
   },
 ];

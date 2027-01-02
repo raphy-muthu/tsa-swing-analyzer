@@ -1,9 +1,3 @@
-import { useEffect, useMemo, useState } from "react";
-import { api } from "./api.js";
-import { flipped } from "./flip.js";
-import { ankles, BONES, ballAt, chest, frameBoth, hands, headPt, hip, place, toes } from "./framing.js";
-import { showValue } from "./screens/analysis/moments.js";
-
 // Your swing photo at one position with three line layers on top: You (white), You at address
 // (white dashed) and a typical pro (green, the median of the GolfDB pros, scaled to you and standing
 // on your feet). With a measurement, its own marks (dots, plumb lines, an arrow) are drawn too, each
@@ -12,6 +6,11 @@ import { showValue } from "./screens/analysis/moments.js";
 //
 // Keypoints are 0..1 inside each phase's crop. With crop boxes (sessions analyzed after Nov 14)
 // address and impact line up exactly; older sessions are lined up by the feet.
+import { useEffect, useMemo, useState } from "react";
+import { api } from "./api.js";
+import { flipped } from "./flip.js";
+import { ankles, BONES, ballAt, chest, frameBoth, hands, headPt, hip, place, toes } from "./framing.js";
+import { showValue } from "./screens/analysis/moments.js";
 
 export const PHASE_OF = {
   hip_bend: "setup",
@@ -43,9 +42,11 @@ const LAYERS = [
   { key: "pro", label: "Pro", legend: "Pro" },
 ];
 
-// session: a session name, or data: {name, images, keypoints, crops} already in hand.
-// phase: setup | top | impact (or from the metric). toggles: show the layer buttons. legend: the
-// small legend instead. link: a href for "Replay ›" (the Analysis tab).
+/**
+ * session: a session name, or data: {name, images, keypoints, crops} already in hand.
+ * phase: setup | top | impact (or from the metric). toggles: show the layer buttons. legend: the
+ * small legend instead. link: a href for "Replay ›" (the Analysis tab).
+ */
 export default function Photo({
   session,
   data,

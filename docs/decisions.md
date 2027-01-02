@@ -190,6 +190,13 @@ before being built, then tested on a phone in Safari.
 with no bucket and no plan. It counts toward Progress like a range swing. The app follows one golfer, whoever is
 using it, so it never asks whose swing it is.
 
+**Screens are downloaded when they are opened.** The first visit used to download everything, 926 kB, mostly the 3D
+library. Now it is about 370 kB (120 kB compressed). Analysis, Drills and Add a swing are fetched in the background
+a moment later, so a weak signal at the range doesn't stop them from opening. 3D is fetched only when someone opens it.
+
+**Text colours are checked against WCAG AA.** The flag yellow is fine for shapes but can't be read as text on white, so
+labels use a darker gold.
+
 ## Dropped
 
 - **10-swing Full analysis** (removed Dec 2): range sessions with 1-2 swings became the only way to film.

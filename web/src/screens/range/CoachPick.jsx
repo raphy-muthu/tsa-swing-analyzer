@@ -3,11 +3,12 @@ import { drillById, RUNGS } from "../../engine/practice.js";
 import { METRICS } from "../../engine/scoring.js";
 import { shortDate } from "../../kit.jsx";
 
+/** What the coach assigned, with their note. a: the assignment. */
 export function CoachNote({ a, title = "YOUR COACH ASSIGNED" }) {
   if (!a) return null;
   return (
     <section className="d-card d-section g8" style={{ padding: 18 }}>
-      <h3 className="d-eyebrow flag">{title}</h3>
+      <h2 className="d-eyebrow flag">{title}</h2>
       <b style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.15 }}>{drillById(a.drill).name}</b>
       <span className="d-sub">
         For {METRICS[a.metric][0].toLowerCase()} · Level: {RUNGS[a.rung]} · Swing from {shortDate(a.date)}
@@ -21,6 +22,7 @@ export function CoachNote({ a, title = "YOUR COACH ASSIGNED" }) {
   );
 }
 
+/** Choose between the coach's pick and the app's own for the next session. */
 export function CoachPick({ a, on, onChange, onRemove }) {
   return (
     <div className="d-section">
